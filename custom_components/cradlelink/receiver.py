@@ -39,6 +39,14 @@ async def resolve(azc, name, pairing=False):
     raise ConnectionError
 
 
+class MediaProfileRequired(ValueError):
+    """The sender granted a non-media role."""
+
+
+class PairingDeclined(ValueError):
+    """The sender declined the request."""
+
+
 class Pairing:
     def __init__(self, name):
         self.name = name
@@ -76,17 +84,24 @@ class Pairing:
         sig = utils.decode_dss_signature(self.key.sign(info + point, SIGN))
         enc, sender = SUITE.create_sender_context(self.peer, info, sks=self.secret)
         self.writer.write(b"\x23" + enc + sender.seal(b"\x01" + point + b"".join(v.to_bytes(32) for v in sig)))
-        if await self.reader.readexactly(1) != b"\x25":
-            raise ValueError("Choose a dedicated Home Assistant media profile")
+        tag = await self.reader.readexactly(1)
+        if tag == b"\x15":
+            raise PairingDeclined
+        if tag == b"\x24":
+            raise MediaProfileRequired
+        if tag != b"\x25":
+            raise ValueError
         data = await self.reader.readexactly(210)
         info = self.transcript + b"\x02"
         plain = SUITE.create_recipient_context(data[:32], self.secret, info, pks=self.peer).open(data[32:])
         pin = plain[33:98]
-        if len(plain) != 162 or plain[32] not in (5, 6, 7) or pin == point or await self.reader.read(1):
+        if len(plain) != 162 or pin == point or await self.reader.read(1):
             raise ValueError
         verifier = ec.EllipticCurvePublicKey.from_encoded_point(CURVE, pin)
         signature = utils.encode_dss_signature(int.from_bytes(plain[-64:-32]), int.from_bytes(plain[-32:]))
         verifier.verify(signature, info + pin, SIGN)
+        if plain[32] not in (5, 6, 7):
+            raise MediaProfileRequired
         return {"sender": self.name, "profile": plain[32], "pin": pin.hex(),
                 "key": self.key.private_numbers().private_value.to_bytes(32).hex()}
 

@@ -41,6 +41,19 @@ async def run(root):
             failed = await probe.async_step_sender({"sender": "CL-12345678"})
             assert failed["reason"] == "pair_failed"
             assert warning.call_args.args[1:] == ("tcp_connect", "TimeoutError")
+        from unittest.mock import AsyncMock, Mock
+        from custom_components.cradlelink.receiver import MediaProfileRequired, PairingDeclined
+        for error, reason in [(MediaProfileRequired(), "pair_profile"),
+                              (PairingDeclined(), "pair_declined"),
+                              (TimeoutError(), "pair_timeout"),
+                              (asyncio.IncompleteReadError(b"", 1), "pair_closed"),
+                              (ValueError("secret"), "pair_invalid")]:
+            probe._pairing = Mock(confirm=AsyncMock(side_effect=error))
+            with patch("custom_components.cradlelink.config_flow._LOGGER.warning") as warning:
+                failed = await probe.async_step_compare({"matches": True})
+                assert failed["reason"] == reason, failed["reason"]
+                assert "secret" not in str(warning.call_args)
+                probe._pairing.close.assert_called_once()
         async def send(payload):
             body = json.dumps(payload).encode()
             request = make_mocked_request("POST", "/test", app=hass.http.app, headers={"Content-Type": "application/json", "Content-Length": str(len(body))})

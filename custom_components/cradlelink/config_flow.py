@@ -101,6 +101,8 @@ class CradleLinkFlow(config_entries.ConfigFlow, domain=DOMAIN):
             return self.async_show_form(step_id="compare",
                 description_placeholders={"code": self._code},
                 data_schema=vol.Schema({vol.Required("matches", default=False): bool}))
+        from .receiver import MediaProfileRequired, PairingDeclined
+
         try:
             if not user_input["matches"]:
                 return self.async_abort(reason="mismatch")
@@ -108,7 +110,17 @@ class CradleLinkFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 record = await self._pairing.confirm()
         except Exception as error:
             _LOGGER.warning("Pairing failed at %s (%s)", "confirm", type(error).__name__)
-            return self.async_abort(reason="pair_failed")
+            if isinstance(error, MediaProfileRequired):
+                reason = "pair_profile"
+            elif isinstance(error, PairingDeclined):
+                reason = "pair_declined"
+            elif isinstance(error, TimeoutError):
+                reason = "pair_timeout"
+            elif isinstance(error, (asyncio.IncompleteReadError, ConnectionError)):
+                reason = "pair_closed"
+            else:
+                reason = "pair_invalid"
+            return self.async_abort(reason=reason)
         finally:
             self._pairing.close()
         return self.async_update_reload_and_abort(self._get_reconfigure_entry(), data_updates={"media": record})

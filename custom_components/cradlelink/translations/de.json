@@ -41,7 +41,12 @@
       "no_sender": "Kein Sender gefunden. Kopplung am Sender starten und lokales mDNS prüfen.",
       "pair_failed": "Kopplung fehlgeschlagen. Aktuellen Sender, neues Kopplungsfenster und ein Home-Assistant-Medienprofil verwenden.",
       "mismatch": "Kopplung abgebrochen. Kein Zugriff gewährt.",
-      "reconfigure_successful": "Medieneinstellungen aktualisiert."
+      "reconfigure_successful": "Medieneinstellungen aktualisiert.",
+      "pair_profile": "Das gewählte Profil erlaubt keine HA-Medien. Falls dieser Versuch am Sender gespeichert wurde, nur diesen Eintrag löschen. Neu koppeln und am Sender „Home Assistant · Ton und Bild“, „Nur Ton“ oder „Nur Bild“ wählen.",
+      "pair_declined": "Der Sender hat die Kopplung abgelehnt.",
+      "pair_timeout": "Die Bestätigungszeit ist abgelaufen. Neu starten und auf beiden Geräten innerhalb von 60 Sekunden bestätigen.",
+      "pair_closed": "Verbindung vor Abschluss geschlossen. Meldung am Sender prüfen, beide Geräte im Vordergrund lassen und innerhalb von 60 Sekunden bestätigen.",
+      "pair_invalid": "Die Freigabe konnte nicht geprüft werden. Keine Medienverbindung eingerichtet. Neue Kopplung starten und alle sechs Codegruppen vergleichen."
     }
   },
   "entity": {

@@ -41,7 +41,12 @@
       "no_sender": "No sender found. Start pairing on the sender and check local mDNS.",
       "pair_failed": "Pairing failed. Use an updated sender, a new pairing window and a Home Assistant media profile.",
       "mismatch": "Pairing cancelled. No access granted.",
-      "reconfigure_successful": "Media settings updated."
+      "reconfigure_successful": "Media settings updated.",
+      "pair_profile": "The selected role does not grant HA media. If the sender saved this attempt, remove only that entry. Pair again and choose Home Assistant with audio, video, or both on the sender.",
+      "pair_declined": "The sender declined pairing.",
+      "pair_timeout": "Confirmation timed out. Start again and confirm on both devices within 60 seconds.",
+      "pair_closed": "Connection closed before pairing finished. Check the sender message, keep both apps open and confirm within 60 seconds.",
+      "pair_invalid": "Could not verify the grant. No media connection was set up. Start a new pairing and compare all six code groups."
     }
   },
   "entity": {

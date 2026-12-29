@@ -1,3 +1,5 @@
+<img src="custom_components/cradlelink/brand/icon.png" alt="CradleLink" width="96" height="96">
+
 # CradleLink für Home Assistant
 
 Die Integration legt je Sender ein eigenes Gerät an. Sie verarbeitet die HTTPS-Meldungen aus CradleLink 0.1.22 (6) und benötigt weder YAML noch einen globalen HA-Zugriffstoken. Getestet mit Home Assistant Core 2026.12.4. Mindestversion für diese Ausgabe ist 2026.12.0.

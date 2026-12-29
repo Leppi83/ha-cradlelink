@@ -1,3 +1,5 @@
+<img src="custom_components/cradlelink/brand/icon.png" alt="CradleLink" width="96" height="96">
+
 # CradleLink for Home Assistant
 
 [Deutsch](README.de.md)

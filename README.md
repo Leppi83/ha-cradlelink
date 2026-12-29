@@ -61,6 +61,12 @@ Requires CradleLink for iOS 0.1.24 or later. The existing webhook continues to h
 
 The receiver checks the paired device identity with mutual TLS 1.3. It cannot change the sender settings. Treat access to the camera entity and HA backups as sensitive. The entry contains the receiver identity. Anyone who can view the camera may see or hear the room, including through HA recording or casting features. To revoke access, remove the pairing on the sender and disable media via **Reconfigure**. The webhook remains separate.
 
+## Video quality and pairing
+
+With iOS 0.1.30 and integration 0.3.0, compatible senders offer only the three Home Assistant media roles for a recognized HA request. Compare the code before granting access. When the Bonjour hint is missing, choose the media role manually. Existing pairings work after updating both ends.
+
+With video off, select Economy (320 × 240, up to 4 fps), Standard (640 × 480, up to 8 fps, default), or HD (1280 × 720, up to 10 fps). Start video before opening the dashboard. Older active viewers limit the shared source to 320 pixels. HA fixes its output format when playback starts. After changing quality, stop all viewers and let the HA stream expire before reopening it. Camera availability, bandwidth and the 256 KiB JPEG limit can reduce quality or frame rate.
+
 ## Separate VLANs
 
 Starting with CradleLink for iOS 0.1.27, pairing and signed connections work across VLANs automatically. No network setting is needed. Select **Home Assistant · Audio and video** for a Nest Hub. Existing signed pairings keep their permissions. If you have 0.1.26, update the iPad or enable **Home Assistant on another local network** before pairing.

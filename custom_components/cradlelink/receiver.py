@@ -25,13 +25,15 @@ SIGN = ec.ECDSA(hashes.SHA256())
 CURVE = ec.SECP256R1()
 
 
-async def resolve(azc, name, pairing=False):
+async def resolve(azc, name, pairing=None):
     if not re.fullmatch(r"CL-[0-9a-f]{8}", name):
         raise ValueError("Invalid service label")
     kind = "_cradlepair._tcp.local." if pairing else "_cradlelive._tcp.local."
     info = AsyncServiceInfo(kind, name + "." + kind)
     if not await info.async_request(azc.zeroconf, 4000):
         raise ConnectionError
+    if pairing is not None:
+        pairing.assistant = info.properties.get(b"ha") == b"1"
     for value in info.parsed_addresses(IPVersion.V4Only):
         address = ipaddress.ip_address(value)
         if address.is_private and not (address.is_loopback or address.is_unspecified or address.is_multicast):
@@ -50,6 +52,7 @@ class PairingDeclined(ValueError):
 class Pairing:
     def __init__(self, name):
         self.name = name
+        self.assistant = False
         self.key = ec.generate_private_key(CURVE)
         self.ephemeral = x25519.X25519PrivateKey.generate()
         self.writer = None
@@ -65,7 +68,7 @@ class Pairing:
         self.reader, self.writer = reader, writer
         self.timer = asyncio.get_running_loop().call_later(60, self.close)
         own = self.ephemeral.public_key().public_bytes_raw()
-        writer.write(b"\x21" + own)
+        writer.write((b"\x26" if self.assistant else b"\x21") + own)
         challenge = await reader.readexactly(33)
         if challenge[0] != 0x22 or challenge[1:] == own:
             raise ValueError
@@ -73,7 +76,7 @@ class Pairing:
         self.secret = KEMKey.from_pyca_cryptography_key(self.ephemeral)
         label = self.name.encode()
         self.transcript = (b"CradleLink/WLAN-pairing/_cradlepair._tcp/local." +
-                           bytes((2, len(label))) + label + own + challenge[1:])
+                           bytes((3 if self.assistant else 2, len(label))) + label + own + challenge[1:])
         return hashlib.sha256(self.transcript).digest()[:12].hex("-", 2).upper()
 
     async def confirm(self):
@@ -137,6 +140,7 @@ def tls_context(record):
     ctx.set_min_proto_version(SSL.TLS1_3_VERSION)
     ctx.set_max_proto_version(SSL.TLS1_3_VERSION)
     ctx.set_options(SSL.OP_NO_TICKET)
+    ctx.set_alpn_protos([b"cradlelink-hd1"])
     ctx.set_verify(SSL.VERIFY_PEER, verify)
     ctx.use_certificate(cert)
     ctx.use_privatekey(session)
@@ -238,11 +242,12 @@ class Media:
         if not self.viewers or not flags & 1:
             self.samples.clear()
 
-    def sample(self):
+    def sample(self, fps=4):
+        length = 32000 // fps
         image = self.jpeg if time.monotonic() - self.last_frame < 2 else None
-        audio = bytes(self.samples[:8000])
-        del self.samples[:8000]
-        return image, audio.ljust(8000, b"\0")
+        audio = bytes(self.samples[:length])
+        del self.samples[:length]
+        return image, audio.ljust(length, b"\0")
 
     async def session(self, channel, status):
         sequence = 0
@@ -320,16 +325,29 @@ class Sink:
 
 class Encoder:
     """One bounded MPEG-TS source for HA's HLS worker. Never save media."""
-    def __init__(self, profile):
+    def __init__(self, profile, first_image=None):
+        # Keep a stable HLS format for the entire playback session.
+        dimension = 0
+        if first_image and profile != 5:
+            with Image.open(io.BytesIO(first_image), formats=["JPEG"]) as source:
+                dimension = max(source.size)
+        if dimension > 640:
+            self.size, self.fps = (1280, 720), 10
+        elif dimension > 320:
+            self.size, self.fps = (640, 480), 8
+        else:
+            self.size, self.fps = (320, 240), 4
+        self.samples_per_frame = 16000 // self.fps
         self.sink = Sink()
         self.output = av.open(self.sink, mode="w", format="mpegts")
-        self.picture = self.output.add_stream("libx264", rate=4)
-        self.picture.width, self.picture.height = 320, 240
+        self.picture = self.output.add_stream("libx264", rate=self.fps)
+        self.picture.width, self.picture.height = self.size
         self.picture.pix_fmt = "yuv420p"
         # HA formats levels below 16 with a single hex digit in HLS CODECS.
         # Signal level 3.0 so Cast receives a valid six-digit AVC identifier.
         self.picture.options = {"preset": "ultrafast", "tune": "zerolatency",
-                                "g": "4", "bf": "0", "level": "3.0"}
+                                "g": str(self.fps), "bf": "0",
+                                "level": "3.1" if dimension > 640 else "3.0"}
         self.sound = None
         if profile != 6:
             self.sound = self.output.add_stream("aac", rate=16000)
@@ -338,21 +356,21 @@ class Encoder:
         self.index = 0
 
     def encode(self, jpeg, pcm_bytes):
-        image = Image.new("RGB", (320, 240))
+        image = Image.new("RGB", self.size)
         if jpeg:
             with Image.open(io.BytesIO(jpeg), formats=["JPEG"]) as source:
-                if max(source.size) > 2048:
+                if max(source.size) > 1280 or min(source.size) > 720:
                     raise ValueError
                 image = ImageOps.pad(source.convert("RGB"), image.size)
         frame = av.VideoFrame.from_image(image)
         frame.pts = self.index
-        frame.time_base = Fraction(1, 4)
+        frame.time_base = Fraction(1, self.fps)
         self.output.mux(self.picture.encode(frame))
         if self.sound:
-            audio = av.AudioFrame(format="s16", layout="mono", samples=4000)
+            audio = av.AudioFrame(format="s16", layout="mono", samples=self.samples_per_frame)
             audio.sample_rate = 16000
             audio.time_base = Fraction(1, 16000)
-            audio.pts = self.index * 4000
+            audio.pts = self.index * self.samples_per_frame
             audio.planes[0].update(pcm_bytes)
             self.output.mux(self.sound.encode(audio))
         self.index += 1

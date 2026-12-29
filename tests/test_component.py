@@ -93,6 +93,11 @@ async def run(root):
         from custom_components.cradlelink.camera import CradleCamera
         from unittest.mock import Mock
         async def fake_connect(self):
+            import io
+            from PIL import Image
+            sample = io.BytesIO()
+            Image.new("RGB", (1280, 720)).save(sample, "JPEG")
+            self.media.jpeg = sample.getvalue()
             self.media.channel = Mock()
             self.media.live = self.media.ready = True
             self.status(True)
@@ -106,7 +111,9 @@ async def run(root):
             url = await camera.async_request_stream(hass, entity_id, "hls")
             assert url.startswith("/api/hls/")
             entity = camera.get_camera_from_entity_id(hass, entity_id)
-            await asyncio.sleep(7)
+            async with asyncio.timeout(20):
+                while not list(entity.stream.add_provider("hls").get_segments()):
+                    await asyncio.sleep(0.25)
             assert entity.media.viewers == 1
             assert entity.stream.available
             assert list(entity.stream.add_provider("hls").get_segments()), "no HLS segments"

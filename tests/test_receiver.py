@@ -22,6 +22,20 @@ class ReceiverTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 validate(kind, size)
 
+    def test_quality(self):
+        from PIL import Image
+        for size, fps in [((320, 240), 4), ((640, 480), 8), ((1280, 720), 10)]:
+            jpeg = io.BytesIO()
+            Image.new("RGB", size).save(jpeg, "JPEG")
+            encoder = Encoder(7, jpeg.getvalue())
+            self.assertEqual(encoder.fps, fps)
+            media = Media(7)
+            output = b"".join(encoder.encode(jpeg.getvalue(), media.sample(fps)[1]) for _ in range(fps * 2))
+            with av.open(io.BytesIO(output + encoder.finish())) as container:
+                video = container.streams.video[0]
+                self.assertEqual((video.width, video.height), size)
+                self.assertEqual(len(list(container.decode(video=0))), fps * 2)
+
     def test_transport_stream(self):
         for profile in (5, 6, 7):
             encoder = Encoder(profile)
@@ -39,12 +53,28 @@ class ReceiverTests(unittest.TestCase):
 
 
 class PairingTests(unittest.IsolatedAsyncioTestCase):
+    async def test_discovery_hint(self):
+        from unittest.mock import AsyncMock, Mock, patch
+        from custom_components.cradlelink.receiver import resolve
+        for txt, expected in [({}, False), ({b"ha": b"1"}, True), ({b"ha": b"0"}, False)]:
+            pairing = Pairing("CL-12ab34cd")
+            info = Mock(properties=txt, port=4321, async_request=AsyncMock(return_value=True))
+            info.parsed_addresses.return_value = ["192.168.10.5"]
+            with patch("custom_components.cradlelink.receiver.AsyncServiceInfo", return_value=info):
+                self.assertEqual(await resolve(Mock(), pairing.name, pairing), ("192.168.10.5", 4321))
+                self.assertEqual(pairing.assistant, expected)
+
     async def test_swift(self):
+        for assistant in (False, True):
+            await self.check_swift(assistant)
+
+    async def check_swift(self, assistant):
         import os
         if not (peer := os.getenv("CRADLE_MEDIA_PEER")):
             self.skipTest("Provide the Swift pairing fixture in CRADLE_MEDIA_PEER")
-        proc = await asyncio.create_subprocess_exec(peer, stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE)
+        proc = await asyncio.create_subprocess_exec(peer, *(["--assistant"] if assistant else []), stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE)
         pairing = Pairing("CL-12ab34cd")
+        pairing.assistant = assistant
         try:
             async with asyncio.timeout(10):
                 code = await pairing.begin(proc.stdout, proc.stdin)

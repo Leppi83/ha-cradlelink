@@ -85,7 +85,7 @@ class CradleLinkFlow(config_entries.ConfigFlow, domain=DOMAIN):
         step = "resolve"
         try:
             async with asyncio.timeout(10):
-                address = await resolve(azc, pairing.name, pairing=True)
+                address = await resolve(azc, pairing.name, pairing=pairing)
                 step = "tcp_connect"
                 streams = await asyncio.open_connection(*address)
                 step = "exchange"

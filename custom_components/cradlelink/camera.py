@@ -108,14 +108,20 @@ class CradleCamera(Camera):
         try:
             media.demand()
             await response.prepare(request)
-            encoder = await self.hass.async_add_executor_job(Encoder, self.record["profile"])
+            # Probe a fresh JPEG before fixing the stream dimensions. Audio-only
+            # and camera-off sessions must still start without waiting for video.
+            until = time.monotonic() + 1.5
+            while (media.video and media.ready and media.jpeg is None and media.live
+                   and media.channel is connection and time.monotonic() < until):
+                await asyncio.sleep(0.025)
+            encoder = await self.hass.async_add_executor_job(Encoder, self.record["profile"], media.jpeg)
             deadline = time.monotonic()
             while media.live and media.channel is connection:
-                block = await self.hass.async_add_executor_job(encoder.encode, *media.sample())
+                block = await self.hass.async_add_executor_job(encoder.encode, *media.sample(encoder.fps))
                 if block:
                     async with asyncio.timeout(3):
                         await response.write(block)
-                deadline = max(deadline + 0.25, time.monotonic())
+                deadline = max(deadline + 1 / encoder.fps, time.monotonic())
                 await asyncio.sleep(deadline - time.monotonic())
         except (ConnectionError, TimeoutError, SSL.Error):
             pass

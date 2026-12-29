@@ -35,6 +35,12 @@ Ab CradleLink für iOS 0.1.24. Der bisherige Webhook bleibt für Alarme aktiv. E
 
 HA darf keine Einstellungen des Senders ändern. Die Verbindung nutzt gegenseitiges TLS 1.3. Kamerazugriffe und HA-Sicherungen schützen. Der Eintrag enthält die Empfängeridentität. Berechtigte Nutzer können Medien über HA weitergeben oder aufzeichnen. Zum Widerrufen die Kopplung am Sender löschen und die Medienoption über **Neu konfigurieren** abschalten.
 
+## Videoqualität und Kopplung
+
+Ab iOS-App 0.1.30 und Integration 0.3.0 zeigt der Sender bei erkannten HA-Anfragen nur die drei passenden Medienprofile. Vor der Freigabe den Prüfcode vergleichen. Fehlt der Bonjour-Hinweis, das HA-Medienprofil manuell wählen. Bestehende Kopplungen bleiben gültig.
+
+Bei ausgeschaltetem Video am Sender Sparsam (320 × 240, bis 4 fps), Standard (640 × 480, bis 8 fps, voreingestellt) oder HD (1280 × 720, bis 10 fps) wählen. Video vor dem Dashboard starten. Ältere aktive Empfänger begrenzen die gemeinsame Quelle auf 320 Pixel. HA legt das Ausgabeformat beim Wiedergabestart fest. Nach einem Wechsel alle Wiedergaben stoppen, die HA-Sitzung auslaufen lassen und das Dashboard neu öffnen. Kamera, Bandbreite und die Grenze von 256 KiB pro JPEG können Qualität und Bildrate begrenzen.
+
 ## Getrennte VLANs
 
 Ab CradleLink für iOS 0.1.27 funktionieren Kopplung und signierte Verbindungen automatisch über VLAN-Grenzen hinweg. Dafür ist keine Einstellung in der App nötig. Für einen Nest Hub **Home Assistant · Ton und Bild** auswählen. Bestehende signierte Kopplungen behalten ihre Rechte. Bei Version 0.1.26 das iPad aktualisieren oder vor der Kopplung **Home Assistant in anderem lokalen Netz** einschalten.

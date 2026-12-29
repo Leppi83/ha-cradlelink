@@ -71,6 +71,9 @@ async def run(root):
         assert (await send({"event": "invalid"})).status == 400
         states = hass.states.async_all()
         assert any(s.attributes.get("event_type") == "cry" for s in states), states
+        assert (await send({"event": "cry_ended"})).status == 200
+        assert any(s.attributes.get("event_type") == "cry_ended" for s in hass.states.async_all())
+        assert (await send({"event": "cry_ended", "extra": 1})).status == 400
         assert any(s.state == "62" for s in states)
         assert any(s.domain == "binary_sensor" and s.state == "on" for s in states)
         assert all(hook not in str(s) for s in states)
@@ -93,7 +96,9 @@ async def run(root):
         from homeassistant.components import camera
         from custom_components.cradlelink.camera import CradleCamera
         from unittest.mock import Mock
+        size = None
         async def fake_connect(self):
+            nonlocal size
             import io
             from PIL import Image
             sample = io.BytesIO()
@@ -117,6 +122,28 @@ async def run(root):
             url = await camera.async_request_stream(hass, entity_id, "hls")
             assert url.startswith("/api/hls/")
             entity = camera.get_camera_from_entity_id(hass, entity_id)
+            from homeassistant.helpers import entity_registry as er
+            registry = er.async_get(hass)
+            def metric(domain, key):
+                uid = f"{entry.entry_id}_{key}"
+                return hass.states.get(registry.async_get_entity_id(domain, "cradlelink", uid)).state
+            entity.media.last_frame = time.monotonic()
+            entity.media.note_level(16384, audio=False)
+            await entity.update_metrics(None)
+            assert metric("binary_sensor", "connected") == "on"
+            assert metric("binary_sensor", "microphone") == "on"
+            assert metric("binary_sensor", "audio_stream") == "off"
+            assert metric("sensor", "level") == "-6"
+            assert metric("sensor", "resolution") == f"{size[0]} × {size[1]}"
+            entity.media.note_level(0, audio=True)
+            await entity.update_metrics(None)
+            assert metric("binary_sensor", "audio_stream") == "on"
+            assert metric("sensor", "level") == "-96"
+            entity.media.last_input -= 3
+            entity.media.last_audio -= 3
+            await entity.update_metrics(None)
+            assert metric("binary_sensor", "microphone") == "off"
+            assert metric("sensor", "level") == "unavailable"
             async with asyncio.timeout(20):
                 while not list(entity.stream.add_provider("hls").get_segments()):
                     await asyncio.sleep(0.25)
@@ -188,6 +215,10 @@ async def run(root):
             assert calls[0]["media_content_id"].startswith("https://ha.example.org/api/cradlelink/audio/")
             assert "authSig=" in calls[0]["media_content_id"]
             await entity.stream.stop()
+            entity.media.reset()
+            await entity.update_metrics(None)
+            assert metric("binary_sensor", "connected") == "off"
+            assert metric("binary_sensor", "microphone") == "unavailable"
             await hass.config_entries.async_remove(entry.entry_id)
             print("PASS HA camera and HLS")
 

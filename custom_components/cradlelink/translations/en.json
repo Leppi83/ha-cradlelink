@@ -56,11 +56,26 @@
       },
       "last_seen": {
         "name": "Last message"
+      },
+      "level": {
+        "name": "Audio level"
+      },
+      "resolution": {
+        "name": "Received resolution"
       }
     },
     "binary_sensor": {
       "charging": {
         "name": "Charging or plugged in at full charge"
+      },
+      "connected": {
+        "name": "Sender connection"
+      },
+      "microphone": {
+        "name": "Microphone input"
+      },
+      "audio_stream": {
+        "name": "Audio received"
       }
     },
     "event": {
@@ -75,7 +90,8 @@
               "microphone": "Microphone failure",
               "analysis": "Cry detection failure",
               "lost": "Receiver disconnected",
-              "restored": "Receiver reconnected"
+              "restored": "Receiver reconnected",
+              "cry_ended": "Crying alert ended"
             }
           }
         }

@@ -56,11 +56,26 @@
       },
       "last_seen": {
         "name": "Letzte Meldung"
+      },
+      "level": {
+        "name": "Audiopegel"
+      },
+      "resolution": {
+        "name": "Empfangene Auflösung"
       }
     },
     "binary_sensor": {
       "charging": {
         "name": "Lädt oder voll am Strom"
+      },
+      "connected": {
+        "name": "Senderverbindung"
+      },
+      "microphone": {
+        "name": "Mikrofoneingang"
+      },
+      "audio_stream": {
+        "name": "Tonempfang"
       }
     },
     "event": {
@@ -75,7 +90,8 @@
               "microphone": "Mikrofon ausgefallen",
               "analysis": "Schreierkennung ausgefallen",
               "lost": "Empfänger getrennt",
-              "restored": "Empfänger wieder verbunden"
+              "restored": "Empfänger wieder verbunden",
+              "cry_ended": "Alarm beendet"
             }
           }
         }

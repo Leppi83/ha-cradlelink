@@ -152,6 +152,7 @@ class TransportTests(unittest.IsolatedAsyncioTestCase):
                             tasks.create_task(media.session(channel, lambda value: None))
                             while len(media.samples) < 8000:
                                 await asyncio.sleep(0.01)
+                            self.assertGreater(media.last_audio, 0)
                             _, audio = media.sample()
                             sampled.set()
                         self.assertGreater(max(struct.unpack("<4000h", audio)), 1000)

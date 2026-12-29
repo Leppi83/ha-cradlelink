@@ -1,10 +1,25 @@
 from homeassistant.components.binary_sensor import BinarySensorDeviceClass, BinarySensorEntity
 from homeassistant.core import callback
-from .entity import CradleEntity
+from .entity import CradleEntity, MediaMetric
 
 
 async def async_setup_entry(hass, entry, async_add_entities):
-    async_add_entities([Charging(entry, "charging")])
+    entities = [Charging(entry, "charging")]
+    if media := entry.data.get("media"):
+        entities.append(Connection(entry, "connected"))
+        if media["profile"] in (5, 7):
+            entities.extend([Indicator(entry, "microphone"), Indicator(entry, "audio_stream")])
+    async_add_entities(entities)
+
+
+class Indicator(MediaMetric, BinarySensorEntity):
+    @property
+    def is_on(self):
+        return self._value
+
+
+class Connection(Indicator):
+    _attr_device_class = BinarySensorDeviceClass.CONNECTIVITY
 
 
 class Charging(CradleEntity, BinarySensorEntity):

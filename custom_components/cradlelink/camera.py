@@ -1,6 +1,8 @@
 """HA camera. One authenticated sender connection shared by HA's stream worker."""
 import asyncio
 import contextlib
+from datetime import timedelta
+import io
 import secrets
 import time
 
@@ -9,9 +11,22 @@ from OpenSSL import SSL
 from homeassistant.components import zeroconf
 from homeassistant.components.camera import Camera, CameraEntityFeature
 from homeassistant.helpers.entity import DeviceInfo
+from homeassistant.helpers.dispatcher import async_dispatcher_send
+from homeassistant.helpers.event import async_track_time_interval
+from PIL import Image
 
 from .rtc import Dashboard
 from .receiver import Channel, Encoder, Media, resolve, tls_context
+
+
+def jpeg_dimensions(data):
+    try:
+        with Image.open(io.BytesIO(data), formats=["JPEG"]) as image:
+            if max(image.size) <= 1280 and min(image.size) <= 720:
+                return f"{image.width} × {image.height}"
+    except (OSError, ValueError, Image.DecompressionBombError):
+        pass
+    return None
 
 
 async def async_setup_entry(hass, entry, async_add_entities):
@@ -49,9 +64,31 @@ class CradleCamera(Camera):
         site = web.TCPSite(self.runner, "127.0.0.1", 0)
         await site.start()
         self.source = f"http://127.0.0.1:{self.runner.addresses[0][1]}{path}"
+        self.async_on_remove(async_track_time_interval(
+            self.hass, self.update_metrics, timedelta(seconds=1)
+        ))
         self.worker = self.entry.async_create_background_task(
             self.hass, self.connect(), "CradleLink media receiver"
         )
+
+    async def update_metrics(self, _now):
+        media = self.media
+        jpeg = media.jpeg
+        resolution = None
+        if jpeg and media.live and media.ready and time.monotonic() - media.last_frame < 2:
+            resolution = await self.hass.async_add_executor_job(jpeg_dimensions, jpeg)
+        now = time.monotonic()
+        connected = media.channel is not None and not media.revoked
+        live = connected and media.live
+        mic = live and media.audio and bool(media.last_input) and now - media.last_input < 2
+        audio = live and media.audio and bool(media.last_audio) and now - media.last_audio < 2
+        async_dispatcher_send(self.hass, f"cradlelink_{self.entry.entry_id}_media", {
+            "connected": connected,
+            "microphone": mic if live and media.audio else None,
+            "audio_stream": audio if live and media.audio else None,
+            "level": media.level if mic else None,
+            "resolution": resolution if live and media.ready and media.jpeg else None,
+        })
 
     async def async_will_remove_from_hass(self):
         self.worker.cancel()

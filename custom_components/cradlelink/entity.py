@@ -1,4 +1,5 @@
 """Entities are tied to the entry, never to the secret webhook ID."""
+from homeassistant.core import callback
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity import DeviceInfo, Entity
 
@@ -19,3 +20,22 @@ class CradleEntity(Entity):
     async def async_added_to_hass(self):
         await super().async_added_to_hass()
         self.async_on_remove(async_dispatcher_connect(self.hass, self._signal, self.receive))
+
+
+class MediaMetric(CradleEntity):
+    """Separate signal so that telemetry never counts as a webhook alert."""
+
+    def __init__(self, entry, key):
+        super().__init__(entry, key)
+        self._signal += "_media"
+        self._attr_available = False
+        self._key = key
+        self._value = None
+
+    @callback
+    def receive(self, metrics):
+        value = metrics[self._key]
+        if self._value != value:
+            self._value = value
+            self._attr_available = value is not None
+            self.async_write_ha_state()

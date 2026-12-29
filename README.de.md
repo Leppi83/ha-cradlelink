@@ -31,7 +31,7 @@ Ab CradleLink für iOS 0.1.24. Der bisherige Webhook bleibt für Alarme aktiv. E
 2. In HA unter **Einstellungen → Geräte & Dienste → CradleLink** das Menü des vorhandenen Eintrags öffnen. **Neu konfigurieren** wählen, die Medienoption aktiviert lassen und die CL-Kennung des iPads auswählen.
 3. Alle sechs Codegruppen vergleichen. Nur bei Übereinstimmung am iPad **Home Assistant · Ton und Bild**, **Nur Ton** oder **Nur Bild** wählen und auf beiden Seiten innerhalb einer Minute bestätigen. Das bisherige Sensorprofil allein erlaubt keine Medien.
 4. Die HA-Kopplung am Sender aktiv lassen und für Video die Kamera am iPad einschalten. Später HA als gespeicherten Empfänger auswählen oder zusätzlich zum Telefon aktivieren. HA kann der einzige Empfänger sein. Bis zur Abnahme den Alarmweg über das Telefon beibehalten.
-5. In HA die neue Kamera öffnen und bei Bedarf den Ton im Player aktivieren. Bei reiner Tonfreigabe bleibt das Bild schwarz. Sperren des iPads beendet die Kamera. Nach dem Abspielen gepufferter Bilder bleibt das Bild schwarz. Die Medienanforderung endet mit der HA-Stream-Sitzung, bei Vorladen oder während des Nachlaufs kann sie weiterlaufen.
+5. In HA die neue Kamera öffnen und bei Bedarf den Ton im Player aktivieren. Bei reiner Tonfreigabe enthält WebRTC keine Videospur. Sperren des iPads beendet die Kamera. Nach dem Abspielen gepufferter Bilder bleibt das Bild schwarz. Die Medienanforderung endet mit der HA-Stream-Sitzung, bei Vorladen oder während des Nachlaufs kann sie weiterlaufen.
 
 HA darf keine Einstellungen des Senders ändern. Die Verbindung nutzt gegenseitiges TLS 1.3. Kamerazugriffe und HA-Sicherungen schützen. Der Eintrag enthält die Empfängeridentität. Berechtigte Nutzer können Medien über HA weitergeben oder aufzeichnen. Zum Widerrufen die Kopplung am Sender löschen und die Medienoption über **Neu konfigurieren** abschalten.
 
@@ -41,13 +41,13 @@ Ab 0.4.0 verwendet die bestehende Kamera für Livebilder im Dashboard WebRTC. In
 
 HA empfängt den authentifizierten Senderstream und kodiert für jeden Betrachter eine eigene verschlüsselte WebRTC-Verbindung. Die Integration konfiguriert keinen externen Vermittlungsdienst oder TURN-Server. HA kann eigene ICE-Einstellungen an den Browser übergeben. Zwischen Browser und HA muss die ausgehandelte Verbindung möglich sein, üblicherweise über UDP auf dynamischen Ports. HTTPS allein reicht bei VLANs, VPNs oder einem Reverse Proxy eventuell nicht aus. Das Dashboard wechselt nicht automatisch auf HLS. Bei Problemen zuerst im Netz der HA-VM testen. Keine UDP-Ports ins Internet freigeben.
 
-Die Cast-Aktion nutzt weiterhin HLS und kann parallel laufen. Pufferung und Nachlaufzeit von HLS gelten weiterhin für Cast. Wenn du das Dashboard schließt, laufen andere Wiedergaben weiter. Livebild und Alarmweg getrennt testen.
+Die Aktion `camera.play_stream` nutzt weiterhin HLS und kann parallel laufen. Pufferung und Nachlaufzeit von HLS gelten weiterhin für Cast. Wenn du das Dashboard schließt, laufen andere Wiedergaben weiter. Livebild und Alarmweg getrennt testen.
 
 ## Videoqualität und Kopplung
 
 Ab iOS-App 0.1.30 und Integration 0.3.0 zeigt der Sender bei erkannten HA-Anfragen nur die drei passenden Medienprofile. Vor der Freigabe den Prüfcode vergleichen. Fehlt der Bonjour-Hinweis, das HA-Medienprofil manuell wählen. Bestehende Kopplungen bleiben gültig.
 
-Bei ausgeschaltetem Video am Sender Sparsam (320 × 240, bis 4 fps), Standard (640 × 480, bis 8 fps, voreingestellt) oder HD (1280 × 720, bis 10 fps) wählen. Video vor dem Dashboard starten. Ältere aktive Empfänger begrenzen die gemeinsame Quelle auf 320 Pixel. HA legt das Ausgabeformat beim Wiedergabestart fest. Nach einem Wechsel alle Wiedergaben stoppen, die HA-Sitzung auslaufen lassen und das Dashboard neu öffnen. Kamera, Bandbreite und die Grenze von 256 KiB pro JPEG können Qualität und Bildrate begrenzen.
+Bei ausgeschaltetem Video am Sender Sparsam (320 × 240, bis 4 fps), Standard (640 × 480, bis 8 fps, voreingestellt) oder HD (1280 × 720, bis 10 fps) wählen. Video vor dem Dashboard starten. Ältere aktive Empfänger begrenzen die gemeinsame Quelle auf 320 Pixel. HA legt das HLS-Ausgabeformat beim Wiedergabestart fest. Nach einem Wechsel alle Wiedergaben stoppen, die HA-Sitzung auslaufen lassen und das Dashboard neu öffnen. Kamera, Bandbreite und die Grenze von 256 KiB pro JPEG können Qualität und Bildrate begrenzen.
 
 ## Getrennte VLANs
 
@@ -57,38 +57,63 @@ Beide Seiten brauchen private IPv4-Adressen (RFC 1918). Bonjour für `_cradlepai
 
 Dashboard und Nest Hub teilen sich eine Verbindung zum Sender. In der Live-Kamerakarte und der Aktion dieselbe Kamera auswählen. Der Hub muss die Medien-URL von HA erreichen können.
 
-### Dashboard-Beispiel
+## Google Nest
+
+### Empfohlen für den Nest Hub – WebRTC über eine Dashboard-Ansicht
+
+Auf einem Nest Hub der ersten Generation funktionierten Bild und Ton mit HA Core 2026.12.3, CradleLink 0.4.0 und Advanced Camera Card 8.3.0. Das Bild erschien nahezu in Echtzeit. Die Tonverzögerung wurde nicht gemessen. Die Standardkarte blieb bei diesem Test stumm.
+
+1. Google Cast und eine für den Hub erreichbare HA-HTTPS-URL einrichten. Advanced Camera Card über HACS installieren. Auf dem iPad „Live“, Mikrofon und Video einschalten und „Home Assistant · Ton und Bild“ freigeben.
+2. Eine eigene Ansicht nur für die Kamera anlegen. Beispielpfad `/dashboard-cradlelink/live`. Den folgenden Code im YAML-Editor einer manuellen Karte einsetzen und die Kamera-ID ersetzen. Der Ton startet automatisch, sobald die Karte sichtbar und ausgewählt ist. Diese Ansicht nur auf vertrauenswürdigen Displays öffnen.
 
 ```yaml
-type: vertical-stack
-cards:
-  - type: picture-entity
-    entity: camera.cradlelink
-    camera_view: live
-  - type: horizontal-stack
-    cards:
-      - type: button
-        name: Auf Nest Hub abspielen
-        icon: mdi:cast
-        tap_action:
-          action: perform-action
-          perform_action: camera.play_stream
-          target:
-            entity_id: camera.cradlelink
-          data:
-            media_player: media_player.nest_hub
-            format: hls
-      - type: button
-        name: Nest Hub stoppen
-        icon: mdi:stop
-        tap_action:
-          action: perform-action
-          perform_action: media_player.media_stop
-          target:
-            entity_id: media_player.nest_hub
+type: custom:advanced-camera-card
+cameras:
+  - camera_entity: camera.cradlelink
+    live_provider: ha
+view:
+  default: live
+live:
+  auto_unmute: [selected, visible]
+  auto_mute: []
 ```
 
-## Google Nest
+3. Unter Einstellungen → Automationen & Szenen → Skripte ein Skript anlegen und im YAML-Editor einfügen. Player-ID und beide Pfade anpassen. Das Skript beendet die bisherige Wiedergabe. Die drei Sekunden gehören zum Startvorgang. Die Live-Verzögerung wird separat gemessen.
+
+```yaml
+alias: CradleLink Nest Hub
+mode: restart
+sequence:
+  - action: media_player.turn_off
+    target:
+      entity_id: media_player.nest_hub
+  - delay: "00:00:03"
+  - action: cast.show_lovelace_view
+    data:
+      entity_id: media_player.nest_hub
+      dashboard_path: dashboard-cradlelink
+      view_path: live
+```
+
+Zum Beenden `media_player.turn_off` für den Hub aufrufen. Das Skript kann auch ein Dashboard-Button starten. Bei fehlendem Ton zuerst die folgenden Werte prüfen.
+
+### Verbindung, Ton und Alarmende
+
+Ab Integration 0.5.0 beim gekoppelten Gerät unter Einstellungen → Geräte & Dienste die Entitäten öffnen. Die Messwerte benötigen keine zweite Kopplung.
+
+| Anzeige | Bedeutung |
+|---|---|
+| Senderverbindung | Authentifizierte Mediensitzung mit empfangenem Heartbeat, auch im Alarmmodus. Webhooks allein liefern diesen Status nicht. |
+| Mikrofoneingang | Im Live-Modus in den letzten zwei Sekunden Pegel oder Ton vom Sender erhalten. Kein direkter Zugriff auf den iOS-Mikrofonschalter. |
+| Tonempfang | Frische Audiopakete inklusive gemeldeter Stille. Ein Pegel allein oder in HA aufgefüllte Stille zählt nicht. |
+| Audiopegel | Digitaler RMS-Pegel in dBFS. −96 ist die Untergrenze, 0 die Vollaussteuerung. Keine Messung des Schalldrucks im Raum. |
+| Empfangene Auflösung | Pixelmaße des aktuellen JPEGs vor der Umwandlung für das Dashboard. Ohne frische Bilder nicht verfügbar. |
+
+Das iPad sendet Ton nur im Live-Modus mit laufender Mikrofonaufnahme, passender Freigabe und einer Tonanforderung. Ohne Anforderung sendet es nur Pegel. Die Tonanzeigen gibt es nur bei Tonfreigabe. Bei aktivem Tonempfang und hörbarem Pegel Stummschaltung, Lautstärke und Karteneinstellungen prüfen. Den Pegel bei Bedarf vom Recorder ausschließen, um keine langfristige Geräuschhistorie zu speichern.
+
+Ab iOS-App 0.1.32 folgt auf ein von HA angenommenes `cry` das Ereignis `cry_ended`, sobald die Analyse 1,5 Sekunden lang durchgehend kein Weinen mehr erkannt hat. Ausfall, Abbruch und Testalarm zählen nicht als Ruhe. Für Automationen den Zeitstempel der Alarm-Entität beobachten und nach `event_type` filtern. Für jeden erkannten Alarm die Option „Weinen nur ohne Empfangsbestätigung weiterleiten“ deaktivieren. Eine maximale Laufzeit vorsehen, falls das Endereignis ausbleibt.
+
+### Langsamerer Rückweg über HLS
 
 Ab 0.4.1 nutzt die gewohnte Aktion `camera.play_stream` für CradleLink HLS-Segmente von etwa einer Sekunde. Bei aktiviertem Low-Latency-HLS enthält die Wiedergabeliste zusätzlich Teilsegmente von einer halben Sekunde. Der Nest Hub bestimmt die Größe seines eigenen Puffers. Das Dashboard verwendet weiterhin WebRTC. Nach dem Update HA neu starten und eine neue Cast-Sitzung starten. Die globalen Stream-Einstellungen und die Kopplung bleiben erhalten.
 
@@ -96,4 +121,4 @@ Zum Messen eine Uhr mit Sekundenanzeige filmen und nach 30 Sekunden Wiedergabe d
 
 Google Cast in HA einrichten. Unter **Entwicklerwerkzeuge → Aktionen** die [Beispiele für Nest Hub und Nest-Lautsprecher](README.md#play-on-google-nest) mit den eigenen Entity-IDs ausführen. Für Bild und Ton auf dem Hub dient `camera.play_stream`, für reinen Ton `cradlelink.play_audio`. Letzteres erfordert Administratorrechte, eine erreichbare HA-HTTPS-Adresse mit gültigem Zertifikat und einen Player für MP3-Livestreams. Der einmalige Link ist 45 Sekunden zum Start gültig. Zum Beenden `media_player.media_stop` am Player ausführen.
 
-Cast kann Musik oder eine Kiosk-Anzeige ersetzen. Die vorherige Wiedergabe wird nicht automatisch wiederhergestellt. Es startet keine automatische Übertragung. HLS hat eine Verzögerung. Den Stream nie als einzigen Alarmweg verwenden. Die HA-Verbindung hat keinen Bluetooth-Rückfall. Der Gerätetest mit Nest steht aus.
+Cast kann Musik oder eine Kiosk-Anzeige ersetzen. Die vorherige Wiedergabe wird nicht automatisch wiederhergestellt. Es startet keine automatische Übertragung. HLS hat eine Verzögerung. Den Stream nie als einzigen Alarmweg verwenden. Die HA-Verbindung hat keinen Bluetooth-Rückfall.

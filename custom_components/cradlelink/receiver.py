@@ -5,6 +5,7 @@ from fractions import Fraction
 import hashlib
 import io
 import ipaddress
+import math
 import re
 import struct
 import time
@@ -230,6 +231,14 @@ class Media:
         self.samples = bytearray()
         self.last_frame = 0
         self.requested = None
+        self.last_input = self.last_audio = 0.0
+        self.level = None
+
+    def note_level(self, rms, *, audio):
+        self.last_input = time.monotonic()
+        if audio:
+            self.last_audio = self.last_input
+        self.level = max(-96, min(0, round(20 * math.log10(max(0.5, rms) / 32768))))
 
     def demand(self):
         flags = 0
@@ -280,6 +289,8 @@ class Media:
                     self.live = data[0] == 1
                     status(self.live)
                     self.demand()
+                elif kind == 17 and self.audio and self.live:
+                    self.note_level(int.from_bytes(data, "big"), audio=False)
                 elif kind == 14:
                     self.ready = True
                     self.demand()
@@ -297,6 +308,9 @@ class Media:
                         data = bytes(count * 2)
                     elif kind == 15:
                         data = b"".join(MULAW[b] for b in data)
+                    # Measure sender packets before player-specific silence padding.
+                    pcm = memoryview(data).cast("h")
+                    self.note_level(math.sqrt(sum(x * x for x in pcm) / len(pcm)), audio=True)
                     if self.viewers:
                         self.samples.extend(data)
                         del self.samples[:-16000]

@@ -12,7 +12,7 @@ from homeassistant.util import dt as dt_util
 
 DOMAIN = "cradlelink"
 PLATFORMS = [Platform.EVENT, Platform.SENSOR, Platform.BINARY_SENSOR]
-EVENTS = ("cry", "test", "lost", "restored", "microphone", "analysis")
+EVENTS = ("cry", "cry_ended", "test", "lost", "restored", "microphone", "analysis")
 
 
 def valid(data):

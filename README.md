@@ -33,6 +33,7 @@ Create a Home Assistant automation that triggers when the alert event entity’s
 | Event type | Meaning |
 |---|---|
 | `cry` | Crying detected |
+| `cry_ended` | End of a forwarded crying alert |
 | `test` | Test alert |
 | `microphone` | Microphone failure |
 | `analysis` | Cry detection failure |
@@ -67,13 +68,13 @@ Starting with 0.4.0, the existing camera uses WebRTC for live dashboard playback
 
 HA terminates the authenticated sender connection and encodes a separate encrypted WebRTC stream for each viewer. The integration uses no external signaling service or configured TURN relay. HA can supply its own browser ICE settings. The browser needs a working route to HA's WebRTC candidates, typically UDP on negotiated ports. HTTPS access alone may be insufficient across VLANs, VPNs and reverse proxies. No automatic HLS fallback is advertised for this dashboard. Test in the HA network first if playback stalls. Do not expose UDP ports to the internet for this setup.
 
-The Cast action still uses HLS and can run alongside WebRTC. HLS buffering and the HA stream idle timeout still apply to Cast. Closing a dashboard session releases its own media demand without stopping other viewers. Test live playback and alarms separately.
+The camera.play_stream action still uses HLS and can run alongside WebRTC. HLS buffering and the HA stream idle timeout still apply to Cast. Closing a dashboard session releases its own media demand without stopping other viewers. Test live playback and alarms separately.
 
 ## Video quality and pairing
 
 With iOS 0.1.30 and integration 0.3.0, compatible senders offer only the three Home Assistant media roles for a recognized HA request. Compare the code before granting access. When the Bonjour hint is missing, choose the media role manually. Existing pairings work after updating both ends.
 
-With video off, select Economy (320 × 240, up to 4 fps), Standard (640 × 480, up to 8 fps, default), or HD (1280 × 720, up to 10 fps). Start video before opening the dashboard. Older active viewers limit the shared source to 320 pixels. HA fixes its output format when playback starts. After changing quality, stop all viewers and let the HA stream expire before reopening it. Camera availability, bandwidth and the 256 KiB JPEG limit can reduce quality or frame rate.
+With video off, select Economy (320 × 240, up to 4 fps), Standard (640 × 480, up to 8 fps, default), or HD (1280 × 720, up to 10 fps). Start video before opening the dashboard. Older active viewers limit the shared source to 320 pixels. HA fixes its HLS output format when playback starts. After changing quality, stop all viewers and let the HA stream expire before reopening it. Camera availability, bandwidth and the 256 KiB JPEG limit can reduce quality or frame rate.
 
 ## Separate VLANs
 
@@ -83,38 +84,63 @@ Both endpoints need private IPv4 addresses (RFC 1918). Forward Bonjour for `_cra
 
 The dashboard and Nest Hub share the same sender connection. Use a live camera card and the same camera entity in the action below. The Hub must also be able to reach HA's media URL.
 
-### Dashboard example
+## Play on Google Nest
+
+### Recommended for Nest Hub – cast a WebRTC dashboard view
+
+A first-generation Nest Hub played video and sound with HA Core 2026.12.3, CradleLink 0.4.0 and Advanced Camera Card 8.3.0. The video appeared nearly live. Audio delay was not measured. The standard card stayed muted in that test.
+
+1. Configure Google Cast and a HA HTTPS URL reachable from the Hub. Install Advanced Camera Card through HACS. Select Live, enable microphone and camera on the sender and grant Home Assistant audio and video access.
+2. Create a dedicated view containing only this camera, for example `/dashboard-cradlelink/live`. Paste this into the manual card YAML editor and replace the camera entity ID. Audio starts automatically when selected and visible. Use this view only on trusted displays.
 
 ```yaml
-type: vertical-stack
-cards:
-  - type: picture-entity
-    entity: camera.cradlelink
-    camera_view: live
-  - type: horizontal-stack
-    cards:
-      - type: button
-        name: Play on Nest Hub
-        icon: mdi:cast
-        tap_action:
-          action: perform-action
-          perform_action: camera.play_stream
-          target:
-            entity_id: camera.cradlelink
-          data:
-            media_player: media_player.nest_hub
-            format: hls
-      - type: button
-        name: Stop Nest Hub
-        icon: mdi:stop
-        tap_action:
-          action: perform-action
-          perform_action: media_player.media_stop
-          target:
-            entity_id: media_player.nest_hub
+type: custom:advanced-camera-card
+cameras:
+  - camera_entity: camera.cradlelink
+    live_provider: ha
+view:
+  default: live
+live:
+  auto_unmute: [selected, visible]
+  auto_mute: []
 ```
 
-## Play on Google Nest
+3. Create a script under Settings → Automations & scenes → Scripts. Paste this into the YAML editor and replace both player IDs and both path components. The script interrupts current playback. The three-second startup delay is separate from ongoing playback latency.
+
+```yaml
+alias: CradleLink Nest Hub
+mode: restart
+sequence:
+  - action: media_player.turn_off
+    target:
+      entity_id: media_player.nest_hub
+  - delay: "00:00:03"
+  - action: cast.show_lovelace_view
+    data:
+      entity_id: media_player.nest_hub
+      dashboard_path: dashboard-cradlelink
+      view_path: live
+```
+
+To stop, call `media_player.turn_off` on the Hub. A dashboard button can run the same script. For missing sound, check the following readings.
+
+### Connection, sound and alert end
+
+Starting with integration 0.5.0, open the paired device under Settings → Devices & services. Existing media pairings are supported.
+
+| Entity | Meaning |
+|---|---|
+| Sender connection | Authenticated media session with a received heartbeat, including alarm-only mode. Webhooks alone do not provide this state. |
+| Microphone input | A level or audio packet arrived from the sender within two seconds in live mode. This indicates observed input, not the physical iOS switch. |
+| Audio received | Recent audio packets, including explicit silence. Level-only reports and HA silence padding do not count. |
+| Audio level | Digital RMS level in dBFS, from a floor of −96 to full scale at 0. This is not a room sound pressure reading. |
+| Received resolution | Pixel dimensions of a fresh sender JPEG before dashboard encoding. Unavailable without fresh frames. |
+
+The iPad sends audio only in Live mode with active capture, audio permission and a player requesting sound. Otherwise it can send level reports alone. Audio indicators require an audio grant. If audio is arriving at a nonzero level, check player mute, volume and card settings. Exclude the level sensor from Recorder if you do not want a long-term history of sound levels.
+
+With iOS 0.1.32 or later, after HA accepts a `cry` webhook, the sender sends `cry_ended` after 1.5 seconds of continuous non-cry classifications. Analysis failure, interruption and test alerts do not count as quiet. Trigger automations on the alert entity timestamp and filter by `event_type`. Disable fallback-only forwarding to receive alerts even when another device acknowledges them. Set a maximum playback time in case the end event never arrives.
+
+### Slower HLS fallback
 
 Starting with 0.4.1, the usual `camera.play_stream` action targets one-second HLS segments for CradleLink only. With low-latency HLS enabled, the playlist also contains half-second parts. The Nest Hub decides how much to buffer. The WebRTC dashboard remains independent. After the update, restart HA and start a fresh Cast session. No global stream settings or new pairing are needed.
 
@@ -122,7 +148,7 @@ To measure the actual delay, point the camera at a clock showing seconds and com
 
 Configure Google Cast in HA and replace both example entity IDs in **Developer tools → Actions**. The Nest device must be able to resolve and reach your HA URL. Use a valid HTTPS certificate. No additional public port or direct iPad URL is needed.
 
-For a Nest Hub with a display, use the built-in HA camera action.
+If casting a dashboard view fails, try the built-in camera action.
 
 ```yaml
 action: camera.play_stream

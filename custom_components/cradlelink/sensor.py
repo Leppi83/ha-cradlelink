@@ -1,11 +1,27 @@
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity
 from homeassistant.const import PERCENTAGE
 from homeassistant.core import callback
-from .entity import CradleEntity
+from .entity import CradleEntity, MediaMetric
 
 
 async def async_setup_entry(hass, entry, async_add_entities):
-    async_add_entities([Battery(entry, "battery"), LastSeen(entry, "last_seen")])
+    entities = [Battery(entry, "battery"), LastSeen(entry, "last_seen")]
+    if media := entry.data.get("media"):
+        if media["profile"] in (5, 7):
+            entities.append(Level(entry, "level"))
+        if media["profile"] in (6, 7):
+            entities.append(Reading(entry, "resolution"))
+    async_add_entities(entities)
+
+
+class Reading(MediaMetric, SensorEntity):
+    @property
+    def native_value(self):
+        return self._value
+
+
+class Level(Reading):
+    _attr_native_unit_of_measurement = "dBFS"
 
 
 class Battery(CradleEntity, SensorEntity):

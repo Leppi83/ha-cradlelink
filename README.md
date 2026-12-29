@@ -1,26 +1,52 @@
-# CradleLink für Home Assistant
+# CradleLink for Home Assistant
 
-Die Integration legt je Sender ein eigenes Gerät an. Sie verarbeitet die HTTPS-Meldungen aus CradleLink 0.1.22 (6) und benötigt weder YAML noch einen globalen HA-Zugriffstoken. Getestet mit Home Assistant Core 2026.12.4. Mindestversion für diese Ausgabe ist 2026.12.0.
+[Deutsch](README.de.md)
 
-## Installation
+Receive CradleLink alerts and track battery level, charging status, and the time of the last message in Home Assistant. Each sender appears as a separate device. Setup uses HTTPS webhooks and requires no YAML or Home Assistant access token.
 
-1. In HACS das Menü **Benutzerdefinierte Repositories** öffnen.
-2. `https://github.com/Leppi83/ha-cradlelink` als Typ **Integration** eintragen.
-3. In HACS nach **CradleLink** suchen, herunterladen und Home Assistant neu starten.
-4. Unter **Einstellungen → Geräte & Dienste → Integration hinzufügen** nach **CradleLink** suchen.
+**Requirements** — Home Assistant Core 2026.12.0 or later and an HTTPS address your sender can reach. Tested with Home Assistant Core 2026.12.4 and the webhook format used by CradleLink for iOS 0.1.22 (build 6).
 
-Alternativ den Ordner `custom_components/cradlelink` nach `/config/custom_components/cradlelink` kopieren. Die manifest.json muss direkt in diesem Ordner liegen. Danach Home Assistant neu starten.
+## Install with HACS
 
-## Sender einrichten
+1. Open HACS and select **Custom repositories** from the menu.
+2. Add `https://github.com/Leppi83/ha-cradlelink` and select **Integration** as the type.
+3. Search HACS for **CradleLink**, download it, and restart Home Assistant.
 
-1. **Einstellungen → Geräte & Dienste → Integration hinzufügen → CradleLink** öffnen. Einen Namen vergeben, etwa Kinderzimmer. „Nur lokale Anfragen“ eingeschaltet lassen, wenn die URL im Heimnetz erreichbar ist. Prüfen, ob ein vorgeschalteter Proxy die echte Clientadresse korrekt übermittelt.
-2. In der iOS-App **Sender → Einstellungen → Externe Alarme → Home Assistant** öffnen. Zuerst die HTTPS-Adresse einschließlich eines eventuell benötigten Ports ohne Pfad eintragen. Danach die von HA angezeigte geheime Webhook-ID kopieren und im zweiten Feld einsetzen. Diese ID wird nur bei der Einrichtung angezeigt. Sie gehört weder in Screenshots noch in Serverlogs. Backups der HA-Konfiguration schützen.
-3. Ereignisse auswählen. Für die Weiterleitung jeder erkannten Weinen-Meldung die Option „Weinen nur ohne WLAN-Bestätigung weiterleiten“ ausschalten. Die App begrenzt gleiche Ereignistypen auf eine Weiterleitung pro 30 Sekunden. Bei Bedarf die minütliche Akkuübertragung einschalten. Speichern und Einrichtung in HA abschließen.
-4. In der App **Externen Testalarm senden**. Auf dem HA-Gerät das neue Ereignis vom Typ `test` und die Uhrzeit prüfen. Ein HTTP-Erfolg allein reicht als Nachweis nicht. Bei Nutzung einer öffentlichen HTTPS-Adresse zuerst internes DNS prüfen. Akzeptiert HA die Anfrage wegen der Quelladresse nicht, bei Bedarf den Eintrag neu erstellen und die lokale Einschränkung bewusst aufheben. Wer die ID kennt und den Endpunkt erreicht, kann Ereignisse auslösen.
-5. Für Benachrichtigungen in HA eine Automation erstellen. Als Auslöser die Zustandsänderung der Ereignis-Entität mit geänderter Zeit verwenden und den Ereignistyp über das Attribut `event_type` prüfen. Für Weinen den Wert `cry` wählen. Weitere Werte sind `test`, `microphone`, `analysis`, `lost` und `restored`. Aktion und Zieltelefon selbst wählen. Die Integration sendet keine automatischen Push-Nachrichten.
+For manual installation, copy `custom_components/cradlelink` to `/config/custom_components/cradlelink`. Check that `manifest.json` is directly inside that folder, then restart Home Assistant.
 
-„Letzte Meldung“ ist die Empfangszeit in HA. „Empfänger getrennt“ beschreibt die App-Verbindung. Beides ist kein Nachweis einer laufenden Mikrofonüberwachung. Akkustand und Ladezustand werden nach 150 Sekunden ohne neue Akkumeldung als nicht verfügbar markiert. Jeder Sender benötigt eine eigene ID. Zum Widerrufen den Eintrag in HA entfernen und die externe Weiterleitung in CradleLink ausschalten. Zum Ersetzen der ID neu einrichten.
+## Connect a sender
 
-## Grenzen dieser Version
+1. In Home Assistant, go to **Settings → Devices & services → Add integration → CradleLink**. Give the sender a name such as *Nursery*. Keep **Only accept local requests** enabled whenever possible.
+2. In the CradleLink iOS app, open **Sender → Settings → External alerts → Home Assistant**. Enter your Home Assistant HTTPS address, including the port if needed. Leave out the path.
+3. Copy the secret webhook ID from Home Assistant into the second field in CradleLink. Home Assistant shows this ID only during setup.
+4. Choose which alerts to forward. To receive crying alerts even when another receiver acknowledges them, turn off the fallback-only option. CradleLink forwards each alert type at most once every 30 seconds, except for test alerts. Enable battery updates if you want a reading every minute.
+5. Save the settings in CradleLink and finish setup in Home Assistant. Send an external test alert from the app. On the Home Assistant device page, check for a new `test` event and its timestamp. A successful HTTP response alone does not confirm delivery.
 
-Die App benötigt für die laufende Überwachung weiterhin eine direkte CradleLink-Verbindung. Die Integration nimmt keine Medien entgegen und kann den Sender nicht steuern. Wer wechselt, verwendet die neu generierte ID und kann die alte Automation nach erfolgreichem Test deaktivieren. Bei Ausfall des Netzwegs werden Ereignisse nicht nachgeliefert. Die direkte Alarmierung beibehalten.
+Repeat these steps for each sender. If you previously used a YAML automation, use the new webhook ID and disable the old automation after the test succeeds.
+
+## Set up notifications
+
+Create a Home Assistant automation that triggers when the alert event entity’s timestamp changes. Check its `event_type` attribute in a condition, then choose a notification action and a destination phone. The integration does not send push notifications automatically.
+
+| Event type | Meaning |
+|---|---|
+| `cry` | Crying detected |
+| `test` | Test alert |
+| `microphone` | Microphone failure |
+| `analysis` | Cry detection failure |
+| `lost` | CradleLink receiver disconnected |
+| `restored` | CradleLink receiver reconnected |
+
+**Last message** records when Home Assistant received a message. The receiver connection events describe the link between CradleLink devices. Neither confirms that the microphone is actively monitoring. Battery and charging sensors become unavailable after 150 seconds without a battery update.
+
+## Webhook security and troubleshooting
+
+Anyone who knows the webhook ID and can reach the endpoint can trigger events. Keep the ID out of screenshots and server logs, and protect your Home Assistant backups.
+
+If a public HTTPS address fails with local requests enabled, check local DNS and make sure your reverse proxy forwards the actual client address. If remote access is necessary, recreate the entry and clear **Only accept local requests**.
+
+To revoke access, remove the integration entry in Home Assistant and disable external forwarding in CradleLink. To rotate the webhook ID, set up the sender again.
+
+## Monitoring limits
+
+Keep the direct CradleLink connection and alerts active. This version requires a connected CradleLink receiver for monitoring. Home Assistant receives no audio or video and cannot control the sender. Events missed during a network outage are not delivered later.

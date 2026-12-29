@@ -1,0 +1,128 @@
+"""HA camera. One authenticated sender connection shared by HA's stream worker."""
+import asyncio
+import contextlib
+import secrets
+import time
+
+from aiohttp import web
+from OpenSSL import SSL
+from homeassistant.components import zeroconf
+from homeassistant.components.camera import Camera, CameraEntityFeature
+from homeassistant.helpers.entity import DeviceInfo
+
+from .receiver import Channel, Encoder, Media, resolve, tls_context
+
+
+async def async_setup_entry(hass, entry, async_add_entities):
+    async_add_entities([CradleCamera(entry)])
+
+
+class CradleCamera(Camera):
+    _attr_has_entity_name = True
+    _attr_translation_key = "live"
+    _attr_should_poll = False
+    _attr_supported_features = CameraEntityFeature.STREAM
+    _attr_available = False
+
+    def __init__(self, entry):
+        super().__init__()
+        self.entry = entry
+        self.record = entry.data["media"]
+        self.media = Media(self.record["profile"])
+        self._attr_unique_id = entry.entry_id + "_live"
+        self._attr_device_info = DeviceInfo(identifiers={("cradlelink", entry.entry_id)})
+        self.runner = None
+        self.source = None
+
+    async def async_added_to_hass(self):
+        await super().async_added_to_hass()
+        # The random loopback path is only for HA's local AV worker. HA handles
+        # dashboard authorization and the expiring playback URLs sent to Cast.
+        path = "/" + secrets.token_hex(32) + ".ts"
+        app = web.Application()
+        app.router.add_get(path, self.serve, allow_head=False)
+        self.runner = web.AppRunner(app, access_log=None, shutdown_timeout=2)
+        await self.runner.setup()
+        site = web.TCPSite(self.runner, "127.0.0.1", 0)
+        await site.start()
+        self.source = f"http://127.0.0.1:{self.runner.addresses[0][1]}{path}"
+        self.worker = self.entry.async_create_background_task(
+            self.hass, self.connect(), "CradleLink media receiver"
+        )
+
+    async def async_will_remove_from_hass(self):
+        self.worker.cancel()
+        await asyncio.gather(self.worker, return_exceptions=True)
+        if self.runner:
+            await self.runner.cleanup()
+        await super().async_will_remove_from_hass()
+
+    async def stream_source(self):
+        return self.source
+
+    async def async_camera_image(self, width=None, height=None):
+        if self.media.live and time.monotonic() - self.media.last_frame < 2:
+            return self.media.jpeg
+        return None
+
+    def status(self, live):
+        if self._attr_available != live:
+            self._attr_available = live
+            self.async_write_ha_state()
+
+    async def connect(self):
+        azc = await zeroconf.async_get_async_instance(self.hass)
+        while not self.media.revoked:
+            writer = None
+            try:
+                async with asyncio.timeout(12):
+                    address = await resolve(azc, self.record["sender"])
+                    context = await self.hass.async_add_executor_job(tls_context, self.record)
+                    reader, writer = await asyncio.open_connection(*address)
+                    channel = Channel(context, reader, writer)
+                    await channel.read_ssl(channel.tls.do_handshake)
+                await self.media.session(channel, self.status)
+            except (OSError, ValueError, asyncio.IncompleteReadError, SSL.Error):
+                pass
+            finally:
+                self.media.reset()
+                self.status(False)
+                if writer:
+                    writer.close()
+            if self.media.revoked:
+                self.hass.config_entries.async_update_entry(
+                    self.entry, data={**self.entry.data, "media": None}
+                )
+                self.hass.config_entries.async_schedule_reload(self.entry.entry_id)
+                return
+            await asyncio.sleep(4)
+
+    async def serve(self, request):
+        media = self.media
+        if media.viewers or not media.live or not media.channel:
+            raise web.HTTPServiceUnavailable()
+        connection = media.channel
+        response = web.StreamResponse(headers={"Content-Type": "video/mp2t", "Cache-Control": "no-store"})
+        media.viewers += 1
+        encoder = None
+        try:
+            media.demand()
+            await response.prepare(request)
+            encoder = await self.hass.async_add_executor_job(Encoder, self.record["profile"])
+            deadline = time.monotonic()
+            while media.live and media.channel is connection:
+                block = await self.hass.async_add_executor_job(encoder.encode, *media.sample())
+                if block:
+                    async with asyncio.timeout(3):
+                        await response.write(block)
+                deadline = max(deadline + 0.25, time.monotonic())
+                await asyncio.sleep(deadline - time.monotonic())
+        except (ConnectionError, TimeoutError, SSL.Error):
+            pass
+        finally:
+            media.viewers -= 1
+            with contextlib.suppress(ConnectionError, SSL.Error):
+                media.demand()
+            if encoder:
+                await self.hass.async_add_executor_job(encoder.finish)
+        return response

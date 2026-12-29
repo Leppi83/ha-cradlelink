@@ -12,10 +12,36 @@
       "connect": {
         "title": "Sender verbinden",
         "description": "In CradleLink unter **Sender → Einstellungen → Externe Alarme → Home Assistant** deine HTTPS-Adresse ohne Pfad eingeben. Diese geheime Webhook-ID kopieren und in der App speichern.\n\n`{webhook_id}`\n\nZuerst hier abschließen. Dann in der App einen externen Testalarm senden und das Alarmereignis in Home Assistant prüfen."
+      },
+      "reconfigure": {
+        "title": "Medienempfänger koppeln",
+        "description": "Am Sender im Live-Modus eine neue WLAN-Kopplung starten. Home Assistant und Sender müssen im selben lokalen Netz sein. Zum Entfernen der Medienverbindung das Häkchen entfernen und den alten Eintrag am Sender widerrufen. Der Webhook bleibt aktiv.",
+        "data": {
+          "enable": "Live-Medien verbinden"
+        }
+      },
+      "sender": {
+        "title": "Sender auswählen",
+        "data": {
+          "sender": "Sender"
+        }
+      },
+      "compare": {
+        "title": "Prüfcode vergleichen",
+        "description": "Alle sechs Gruppen auf beiden Geräten vergleichen.\n\n**{code}**\n\nAm Sender Home Assistant mit Ton, Bild oder beidem auswählen. Hier und am Sender innerhalb einer Minute bestätigen. Bei abweichendem Code abbrechen.",
+        "data": {
+          "matches": "Alle sechs Gruppen stimmen überein"
+        }
       }
     },
     "error": {
       "invalid_name": "Bitte 1 bis 64 Zeichen eingeben."
+    },
+    "abort": {
+      "no_sender": "Kein Sender gefunden. Kopplung am Sender starten und lokales mDNS prüfen.",
+      "pair_failed": "Kopplung fehlgeschlagen. Aktuellen Sender, neues Kopplungsfenster und ein Home-Assistant-Medienprofil verwenden.",
+      "mismatch": "Kopplung abgebrochen. Kein Zugriff gewährt.",
+      "reconfigure_successful": "Medieneinstellungen aktualisiert."
     }
   },
   "entity": {
@@ -47,6 +73,23 @@
               "restored": "Empfänger wieder verbunden"
             }
           }
+        }
+      }
+    },
+    "camera": {
+      "live": {
+        "name": "Livestream"
+      }
+    }
+  },
+  "services": {
+    "play_audio": {
+      "name": "Live-Ton abspielen",
+      "description": "Live-Ton einer gekoppelten Kamera per HTTPS auf einem Mediaplayer abspielen.",
+      "fields": {
+        "player": {
+          "name": "Lautsprecher",
+          "description": "Lautsprecher mit Unterstützung für MP3-Livestreams über HTTPS auswählen."
         }
       }
     }

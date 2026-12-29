@@ -12,10 +12,36 @@
       "connect": {
         "title": "Connect sender",
         "description": "In CradleLink open **Sender → Settings → External alerts → Home Assistant**. Enter your HTTPS address without a path. Copy this secret webhook ID into the app and save it.\n\n`{webhook_id}`\n\nFinish setup here before sending an external test alert from the app. Check the alarm event in Home Assistant."
+      },
+      "reconfigure": {
+        "title": "Pair a media receiver",
+        "description": "On the sender, start a new Wi-Fi pairing in Live mode. Home Assistant and the sender must share a local network. Uncheck to remove the media connection here. Revoke the old entry on the sender too. Your webhook stays active.",
+        "data": {
+          "enable": "Connect live media"
+        }
+      },
+      "sender": {
+        "title": "Choose your sender",
+        "data": {
+          "sender": "Sender"
+        }
+      },
+      "compare": {
+        "title": "Compare the pairing code",
+        "description": "Check all six groups on both devices.\n\n**{code}**\n\nOn the sender choose Home Assistant with audio, video, or both. Confirm here and on the sender within one minute. Never accept a different code.",
+        "data": {
+          "matches": "All six groups match"
+        }
       }
     },
     "error": {
       "invalid_name": "Enter 1 to 64 characters."
+    },
+    "abort": {
+      "no_sender": "No sender found. Start pairing on the sender and check local mDNS.",
+      "pair_failed": "Pairing failed. Use an updated sender, a new pairing window and a Home Assistant media profile.",
+      "mismatch": "Pairing cancelled. No access granted.",
+      "reconfigure_successful": "Media settings updated."
     }
   },
   "entity": {
@@ -47,6 +73,23 @@
               "restored": "Receiver reconnected"
             }
           }
+        }
+      }
+    },
+    "camera": {
+      "live": {
+        "name": "Live stream"
+      }
+    }
+  },
+  "services": {
+    "play_audio": {
+      "name": "Play live audio",
+      "description": "Play live audio from a paired camera on a media player over HTTPS.",
+      "fields": {
+        "player": {
+          "name": "Speaker",
+          "description": "Choose a speaker that can play live MP3 over HTTPS."
         }
       }
     }

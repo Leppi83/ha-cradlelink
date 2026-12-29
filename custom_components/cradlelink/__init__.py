@@ -28,6 +28,12 @@ def valid(data):
     )
 
 
+async def async_setup(hass, config):
+    from .speaker import setup
+    setup(hass)
+    return True
+
+
 async def async_setup_entry(hass, entry):
     signal = f"{DOMAIN}_{entry.entry_id}"
     hook = entry.data["webhook_id"]
@@ -65,9 +71,10 @@ async def async_setup_entry(hass, entry):
     webhook.async_register(hass, DOMAIN, entry.title, hook, receive,
                            local_only=entry.data["local_only"], allowed_methods=["POST"])
     entry.async_on_unload(cleanup)
-    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    entry.runtime_data = [*PLATFORMS, Platform.CAMERA] if entry.data.get("media") else PLATFORMS
+    await hass.config_entries.async_forward_entry_setups(entry, entry.runtime_data)
     return True
 
 
 async def async_unload_entry(hass, entry):
-    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    return await hass.config_entries.async_unload_platforms(entry, entry.runtime_data)

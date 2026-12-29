@@ -49,6 +49,45 @@ If a public HTTPS address fails with local requests enabled, check local DNS and
 
 To revoke access, remove the integration entry in Home Assistant and disable external forwarding in CradleLink. To rotate the webhook ID, set up the sender again.
 
+## Pair live audio and video
+
+Requires CradleLink for iOS 0.1.24 or later. The existing webhook continues to handle alerts independently. Updating the integration grants no media access.
+
+1. In CradleLink on the iPad, select **Sender**, **Live**, and a **new Wi-Fi pairing**. Leave the pairing window open. The iPad and Home Assistant must be reachable on the same local network using IPv4 and Bonjour. For a Proxmox VM, use a bridged network with multicast access.
+2. In Home Assistant open **Settings → Devices & services → CradleLink**. In the menu for the existing sender, select **Reconfigure**. Leave the media option enabled and select the iPad's CL identifier.
+3. Compare all six groups of the code. Only if they match, select **Home Assistant · Audio and video**, **Audio only**, or **Video only** on the iPad. Confirm on both devices within one minute. Full, standard, guest and the original sensors-only grant are rejected.
+4. Keep this pairing active on the sender. Start the camera locally on the iPad for video. On subsequent sessions select the saved HA receiver or add it alongside your phone. The HA connection itself can serve as the receiver. Keep a direct phone alarm route until you have tested your setup.
+5. Open the new camera entity in Home Assistant and start live playback. Enable audio in the player if needed. Audio-only streams show a black frame. When iOS stops the camera, including on screen lock, video goes black after any buffered frames. The microphone can continue while iOS permits capture. The receiver requests media on demand. Streaming can continue during HA's idle timeout or when stream preloading is enabled.
+
+The receiver checks the paired device identity with mutual TLS 1.3. It cannot change the sender settings. Treat access to the camera entity and HA backups as sensitive. The entry contains the receiver identity. Anyone who can view the camera may see or hear the room, including through HA recording or casting features. To revoke access, remove the pairing on the sender and disable media via **Reconfigure**. The webhook remains separate.
+
+## Play on Google Nest
+
+Configure Google Cast in HA and replace both example entity IDs in **Developer tools → Actions**. The Nest device must be able to resolve and reach your HA URL. Use a valid HTTPS certificate. No additional public port or direct iPad URL is needed.
+
+For a Nest Hub with a display, use the built-in HA camera action.
+
+```yaml
+action: camera.play_stream
+target:
+  entity_id: camera.nursery_live_stream
+data:
+  media_player: media_player.nest_hub
+  format: hls
+```
+
+For a Nest speaker or audio-only playback, use the administrator action below. It asks HA to send a single-use HTTPS link to the selected player. The link expires after 45 seconds if unused. The player must support a live MP3 response. Keep signed URLs out of logs and automation traces.
+
+```yaml
+action: cradlelink.play_audio
+target:
+  entity_id: camera.nursery_live_stream
+data:
+  player: media_player.nest_mini
+```
+
+Use `media_player.media_stop` on the selected player to stop playback. Casting may replace music or a kiosk session. It does not automatically restore the previous content. No automatic casting is enabled. Try a manual test before adding an automation.
+
 ## Monitoring limits
 
-Keep the direct CradleLink connection and alerts active. This version requires a connected CradleLink receiver for monitoring. Home Assistant receives no audio or video and cannot control the sender. Events missed during a network outage are not delivered later.
+HLS buffers media and can lag behind direct alerts. Never rely on a cast as the only alarm path. The HA receiver needs working LAN connectivity and has no Bluetooth fallback. Webhook events missed during a network outage are not delivered later. Media compatibility has been checked with simulated sources and HA Core, not with every Cast device.

@@ -1,0 +1,11 @@
+play_audio:
+  target:
+    entity:
+      domain: camera
+      integration: cradlelink
+  fields:
+    player:
+      required: true
+      selector:
+        entity:
+          domain: media_player

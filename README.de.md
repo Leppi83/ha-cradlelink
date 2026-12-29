@@ -23,6 +23,20 @@ Alternativ den Ordner `custom_components/cradlelink` nach `/config/custom_compon
 
 „Letzte Meldung“ ist die Empfangszeit in HA. „Empfänger getrennt“ beschreibt die App-Verbindung. Beides ist kein Nachweis einer laufenden Mikrofonüberwachung. Akkustand und Ladezustand werden nach 150 Sekunden ohne neue Akkumeldung als nicht verfügbar markiert. Jeder Sender benötigt eine eigene ID. Zum Widerrufen den Eintrag in HA entfernen und die externe Weiterleitung in CradleLink ausschalten. Zum Ersetzen der ID neu einrichten.
 
-## Grenzen dieser Version
+## Live-Ton und Video koppeln
 
-Die App benötigt für die laufende Überwachung weiterhin eine direkte CradleLink-Verbindung. Die Integration nimmt keine Medien entgegen und kann den Sender nicht steuern. Wer wechselt, verwendet die neu generierte ID und kann die alte Automation nach erfolgreichem Test deaktivieren. Bei Ausfall des Netzwegs werden Ereignisse nicht nachgeliefert. Die direkte Alarmierung beibehalten.
+Ab CradleLink für iOS 0.1.24. Der bisherige Webhook bleibt für Alarme aktiv. Ein Update erteilt keine Medienfreigabe.
+
+1. Am iPad **Sender**, **Live** und eine **neue WLAN-Kopplung** wählen. Das Kopplungsfenster geöffnet lassen. iPad und Home Assistant müssen sich im lokalen Netz über IPv4 und Bonjour erreichen. Bei Proxmox eine Netzwerkbrücke mit Multicast verwenden.
+2. In HA unter **Einstellungen → Geräte & Dienste → CradleLink** das Menü des vorhandenen Eintrags öffnen. **Neu konfigurieren** wählen, die Medienoption aktiviert lassen und die CL-Kennung des iPads auswählen.
+3. Alle sechs Codegruppen vergleichen. Nur bei Übereinstimmung am iPad **Home Assistant · Ton und Bild**, **Nur Ton** oder **Nur Bild** wählen und auf beiden Seiten innerhalb einer Minute bestätigen. Das bisherige Sensorprofil allein erlaubt keine Medien.
+4. Die HA-Kopplung am Sender aktiv lassen und für Video die Kamera am iPad einschalten. Später HA als gespeicherten Empfänger auswählen oder zusätzlich zum Telefon aktivieren. HA kann der einzige Empfänger sein. Bis zur Abnahme den Alarmweg über das Telefon beibehalten.
+5. In HA die neue Kamera öffnen und bei Bedarf den Ton im Player aktivieren. Bei reiner Tonfreigabe bleibt das Bild schwarz. Sperren des iPads beendet die Kamera. Nach dem Abspielen gepufferter Bilder bleibt das Bild schwarz. Die Medienanforderung endet mit der HA-Stream-Sitzung, bei Vorladen oder während des Nachlaufs kann sie weiterlaufen.
+
+HA darf keine Einstellungen des Senders ändern. Die Verbindung nutzt gegenseitiges TLS 1.3. Kamerazugriffe und HA-Sicherungen schützen. Der Eintrag enthält die Empfängeridentität. Berechtigte Nutzer können Medien über HA weitergeben oder aufzeichnen. Zum Widerrufen die Kopplung am Sender löschen und die Medienoption über **Neu konfigurieren** abschalten.
+
+## Google Nest
+
+Google Cast in HA einrichten. Unter **Entwicklerwerkzeuge → Aktionen** die [Beispiele für Nest Hub und Nest-Lautsprecher](README.md#play-on-google-nest) mit den eigenen Entity-IDs ausführen. Für Bild und Ton auf dem Hub dient `camera.play_stream`, für reinen Ton `cradlelink.play_audio`. Letzteres erfordert Administratorrechte, eine erreichbare HA-HTTPS-Adresse mit gültigem Zertifikat und einen Player für MP3-Livestreams. Der einmalige Link ist 45 Sekunden zum Start gültig. Zum Beenden `media_player.media_stop` am Player ausführen.
+
+Cast kann Musik oder eine Kiosk-Anzeige ersetzen. Die vorherige Wiedergabe wird nicht automatisch wiederhergestellt. Es startet keine automatische Übertragung. HLS hat eine Verzögerung. Den Stream nie als einzigen Alarmweg verwenden. Die HA-Verbindung hat keinen Bluetooth-Rückfall. Der Gerätetest mit Nest steht aus.

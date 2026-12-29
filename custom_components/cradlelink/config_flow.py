@@ -1,4 +1,7 @@
 """One independent webhook per sender."""
+import asyncio
+import re
+from homeassistant.core import callback
 import voluptuous as vol
 from homeassistant import config_entries
 from homeassistant.components import webhook
@@ -33,3 +36,76 @@ class CradleLinkFlow(config_entries.ConfigFlow, domain=DOMAIN):
             data_schema=vol.Schema({}),
             description_placeholders={"webhook_id": self._data["webhook_id"]},
         )
+
+    async def async_step_reconfigure(self, user_input=None):
+        """Keep the original webhook active throughout pairing."""
+        entry = self._get_reconfigure_entry()
+        if user_input is None:
+            return self.async_show_form(
+                step_id="reconfigure",
+                data_schema=vol.Schema({vol.Required("enable", default=True): bool}),
+            )
+        if not user_input["enable"]:
+            return self.async_update_reload_and_abort(entry, data_updates={"media": None})
+        return await self.async_step_sender()
+
+    async def async_step_sender(self, user_input=None):
+        from homeassistant.components import zeroconf
+        from zeroconf import ServiceStateChange
+        from zeroconf.asyncio import AsyncServiceBrowser
+        from .receiver import Pairing, resolve
+
+        azc = await zeroconf.async_get_async_instance(self.hass)
+        if user_input is None:
+            kind = "_cradlepair._tcp.local."
+            names = set()
+
+            def discovered(zeroconf, service_type, name, state_change):
+                label = name.removesuffix("." + kind)
+                if state_change == ServiceStateChange.Removed:
+                    names.discard(label)
+                elif re.fullmatch(r"CL-[0-9a-f]{8}", label):
+                    names.add(label)
+
+            browser = AsyncServiceBrowser(azc.zeroconf, kind, handlers=[discovered])
+            try:
+                await asyncio.sleep(2)
+            finally:
+                await browser.async_cancel()
+            if not names:
+                return self.async_abort(reason="no_sender")
+            return self.async_show_form(step_id="sender", data_schema=vol.Schema({
+                vol.Required("sender"): vol.In(sorted(names))
+            }))
+
+        pairing = self._pairing = Pairing(user_input["sender"])
+        try:
+            async with asyncio.timeout(10):
+                address = await resolve(azc, pairing.name, pairing=True)
+                self._code = await pairing.begin(*await asyncio.open_connection(*address))
+        except Exception:
+            pairing.close()
+            return self.async_abort(reason="pair_failed")
+        return await self.async_step_compare()
+
+    async def async_step_compare(self, user_input=None):
+        if user_input is None:
+            return self.async_show_form(step_id="compare",
+                description_placeholders={"code": self._code},
+                data_schema=vol.Schema({vol.Required("matches", default=False): bool}))
+        try:
+            if not user_input["matches"]:
+                return self.async_abort(reason="mismatch")
+            async with asyncio.timeout(60):
+                record = await self._pairing.confirm()
+        except Exception:
+            return self.async_abort(reason="pair_failed")
+        finally:
+            self._pairing.close()
+        return self.async_update_reload_and_abort(self._get_reconfigure_entry(), data_updates={"media": record})
+
+    @callback
+    def async_remove(self):
+        if pairing := getattr(self, "_pairing", None):
+            pairing.close()
+        super().async_remove()

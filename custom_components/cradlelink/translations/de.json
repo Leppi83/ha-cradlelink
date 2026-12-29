@@ -1,0 +1,54 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "CradleLink-Sender hinzufügen",
+        "description": "Pro Sender eine Integration anlegen. Lokale Anfragen bevorzugen. Nur bei Bedarf für eine externe HTTPS-Adresse die Einschränkung aufheben.",
+        "data": {
+          "name": "Name des Senders",
+          "local_only": "Nur lokale Anfragen zulassen"
+        }
+      },
+      "connect": {
+        "title": "Sender verbinden",
+        "description": "In CradleLink unter **Sender → Einstellungen → Externe Alarme → Home Assistant** deine HTTPS-Adresse ohne Pfad eingeben. Diese geheime Webhook-ID kopieren und in der App speichern.\n\n`{webhook_id}`\n\nZuerst hier abschließen. Dann in der App einen externen Testalarm senden und das Alarmereignis in Home Assistant prüfen."
+      }
+    },
+    "error": {
+      "invalid_name": "Bitte 1 bis 64 Zeichen eingeben."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "battery": {
+        "name": "Akkustand"
+      },
+      "last_seen": {
+        "name": "Letzte Meldung"
+      }
+    },
+    "binary_sensor": {
+      "charging": {
+        "name": "Lädt oder voll am Strom"
+      }
+    },
+    "event": {
+      "alarm": {
+        "name": "Alarmereignis",
+        "state_attributes": {
+          "event_type": {
+            "name": "Ereignistyp",
+            "state": {
+              "cry": "Weinen erkannt",
+              "test": "Testalarm",
+              "microphone": "Mikrofon ausgefallen",
+              "analysis": "Schreierkennung ausgefallen",
+              "lost": "Empfänger getrennt",
+              "restored": "Empfänger wieder verbunden"
+            }
+          }
+        }
+      }
+    }
+  }
+}

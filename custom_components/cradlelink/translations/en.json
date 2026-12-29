@@ -1,0 +1,54 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Add a CradleLink sender",
+        "description": "Add one entry per sender. Keep local requests enabled unless your external HTTPS address requires remote access.",
+        "data": {
+          "name": "Sender name",
+          "local_only": "Only accept local requests"
+        }
+      },
+      "connect": {
+        "title": "Connect sender",
+        "description": "In CradleLink open **Sender → Settings → External alerts → Home Assistant**. Enter your HTTPS address without a path. Copy this secret webhook ID into the app and save it.\n\n`{webhook_id}`\n\nFinish setup here before sending an external test alert from the app. Check the alarm event in Home Assistant."
+      }
+    },
+    "error": {
+      "invalid_name": "Enter 1 to 64 characters."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "battery": {
+        "name": "Battery"
+      },
+      "last_seen": {
+        "name": "Last message"
+      }
+    },
+    "binary_sensor": {
+      "charging": {
+        "name": "Charging or plugged in at full charge"
+      }
+    },
+    "event": {
+      "alarm": {
+        "name": "Alert",
+        "state_attributes": {
+          "event_type": {
+            "name": "Event type",
+            "state": {
+              "cry": "Crying detected",
+              "test": "Test alert",
+              "microphone": "Microphone failure",
+              "analysis": "Cry detection failure",
+              "lost": "Receiver disconnected",
+              "restored": "Receiver reconnected"
+            }
+          }
+        }
+      }
+    }
+  }
+}

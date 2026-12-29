@@ -14,7 +14,7 @@
   "integration_type": "device",
   "iot_class": "local_push",
   "issue_tracker": "https://github.com/Leppi83/ha-cradlelink/issues",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "requirements": [
     "aiortc==1.18.0",
     "pyhpke==0.6.5",

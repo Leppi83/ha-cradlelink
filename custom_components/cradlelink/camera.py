@@ -33,6 +33,7 @@ class CradleCamera(Camera):
         self.dashboard = Dashboard(self.media)
         self._attr_unique_id = entry.entry_id + "_live"
         self._attr_device_info = DeviceInfo(identifiers={("cradlelink", entry.entry_id)})
+        self._configured_stream = None
         self.runner = None
         self.source = None
 
@@ -68,6 +69,30 @@ class CradleCamera(Camera):
 
     def close_webrtc_session(self, session_id):
         self.dashboard.close(session_id)
+
+    async def async_create_stream(self):
+        """Keep Cast close to live without changing other HA cameras."""
+        stream = await super().async_create_stream()
+        if stream is None or stream is self._configured_stream:
+            return stream
+
+        # CradleLink emits a keyframe every second at all three frame rates.
+        # HA copies settings per stream. Never mutate a shared HA default.
+        settings = getattr(stream.add_provider("hls"), "stream_settings", None)
+        defaults = self.hass.data.get("stream", {}).get("settings")
+        if settings is not None and defaults is not None and settings is not defaults:
+            settings.min_segment_duration = 0.9
+            if settings.ll_hls:
+                settings.part_target_duration = 0.5
+                settings.hls_advance_part_limit = 6
+                settings.hls_part_timeout = 1.0
+            else:
+                settings.part_target_duration = 1.0
+        # The local MPEG-TS source always starts with a keyframe and known
+        # H.264 / optional AAC tracks. Avoid probing several seconds of video.
+        stream.pyav_options.update(analyzeduration="400000", fpsprobesize="2")
+        self._configured_stream = stream
+        return stream
 
     async def stream_source(self):
         return self.source

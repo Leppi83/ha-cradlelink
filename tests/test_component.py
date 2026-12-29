@@ -1,5 +1,6 @@
 """Run against Home Assistant Core in a disposable configuration directory."""
 import asyncio
+import os
 from pathlib import Path
 import tempfile
 import shutil
@@ -96,7 +97,8 @@ async def run(root):
             import io
             from PIL import Image
             sample = io.BytesIO()
-            Image.new("RGB", (1280, 720)).save(sample, "JPEG")
+            size = {"eco": (320, 240), "standard": (640, 480), "hd": (1280, 720)}[os.getenv("CRADLE_QUALITY", "hd")]
+            Image.new("RGB", size).save(sample, "JPEG")
             self.media.jpeg = sample.getvalue()
             self.media.channel = Mock()
             self.media.live = self.media.ready = True
@@ -108,6 +110,10 @@ async def run(root):
             assert await hass.config_entries.async_reload(entry.entry_id)
             await hass.async_block_till_done()
             entity_id, = hass.states.async_entity_ids("camera")
+            import time
+            from dataclasses import asdict
+            global_stream_settings = asdict(hass.data["stream"]["settings"])
+            started = time.monotonic()
             url = await camera.async_request_stream(hass, entity_id, "hls")
             assert url.startswith("/api/hls/")
             entity = camera.get_camera_from_entity_id(hass, entity_id)
@@ -123,6 +129,20 @@ async def run(root):
             async with asyncio.timeout(12):
                 while len(track.sequences) < 2:
                     await asyncio.sleep(0.25)
+            from homeassistant.components.stream.hls import HlsPlaylistView
+            print("First playable playlist after", round(time.monotonic() - started, 2), "s", flush=True)
+            async with asyncio.timeout(16):
+                while sum(segment.complete for segment in track.get_segments()) < 2:
+                    await asyncio.sleep(.05)
+            media_playlist = HlsPlaylistView.render(track)
+            print(media_playlist[:750], flush=True)
+            durations = [float(t) for t in re.findall(r"#EXTINF:([0-9.]+)", media_playlist)]
+            assert len(durations) >= 2 and all(.85 <= d <= 1.15 for d in durations), durations
+            assert "#EXT-X-TARGETDURATION:1\n" in media_playlist
+            assert asdict(hass.data["stream"]["settings"]) == global_stream_settings
+            if global_stream_settings["ll_hls"]:
+                assert "PART-TARGET=0.500" in media_playlist
+                assert "PART-HOLD-BACK=1.000" in media_playlist
             playlist = HlsMasterPlaylistView.render(track)
             print(playlist, flush=True)
             assert re.search(r'CODECS="avc1\.[0-9a-fA-F]{6},mp4a\.40\.2"', playlist), playlist

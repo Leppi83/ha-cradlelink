@@ -116,6 +116,10 @@ cards:
 
 ## Play on Google Nest
 
+Starting with 0.4.1, the usual `camera.play_stream` action targets one-second HLS segments for CradleLink only. With low-latency HLS enabled, the playlist also contains half-second parts. The Nest Hub decides how much to buffer. The WebRTC dashboard remains independent. After the update, restart HA and start a fresh Cast session. No global stream settings or new pairing are needed.
+
+To measure the actual delay, point the camera at a clock showing seconds and compare it with the original after 30 seconds of playback. Measure startup time separately. If the delay increases over time, compare Standard and HD and check the HA VM load.
+
 Configure Google Cast in HA and replace both example entity IDs in **Developer tools → Actions**. The Nest device must be able to resolve and reach your HA URL. Use a valid HTTPS certificate. No additional public port or direct iPad URL is needed.
 
 For a Nest Hub with a display, use the built-in HA camera action.

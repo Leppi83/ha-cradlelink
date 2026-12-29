@@ -90,6 +90,10 @@ cards:
 
 ## Google Nest
 
+Ab 0.4.1 nutzt die gewohnte Aktion `camera.play_stream` für CradleLink HLS-Segmente von etwa einer Sekunde. Bei aktiviertem Low-Latency-HLS enthält die Wiedergabeliste zusätzlich Teilsegmente von einer halben Sekunde. Der Nest Hub bestimmt die Größe seines eigenen Puffers. Das Dashboard verwendet weiterhin WebRTC. Nach dem Update HA neu starten und eine neue Cast-Sitzung starten. Die globalen Stream-Einstellungen und die Kopplung bleiben erhalten.
+
+Zum Messen eine Uhr mit Sekundenanzeige filmen und nach 30 Sekunden Wiedergabe die Anzeige auf dem Hub mit dem Original vergleichen. Die Startzeit separat messen. Wächst der Abstand während der Wiedergabe, Standard mit HD vergleichen und die Auslastung der HA-VM prüfen.
+
 Google Cast in HA einrichten. Unter **Entwicklerwerkzeuge → Aktionen** die [Beispiele für Nest Hub und Nest-Lautsprecher](README.md#play-on-google-nest) mit den eigenen Entity-IDs ausführen. Für Bild und Ton auf dem Hub dient `camera.play_stream`, für reinen Ton `cradlelink.play_audio`. Letzteres erfordert Administratorrechte, eine erreichbare HA-HTTPS-Adresse mit gültigem Zertifikat und einen Player für MP3-Livestreams. Der einmalige Link ist 45 Sekunden zum Start gültig. Zum Beenden `media_player.media_stop` am Player ausführen.
 
 Cast kann Musik oder eine Kiosk-Anzeige ersetzen. Die vorherige Wiedergabe wird nicht automatisch wiederhergestellt. Es startet keine automatische Übertragung. HLS hat eine Verzögerung. Den Stream nie als einzigen Alarmweg verwenden. Die HA-Verbindung hat keinen Bluetooth-Rückfall. Der Gerätetest mit Nest steht aus.

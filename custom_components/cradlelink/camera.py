@@ -10,6 +10,7 @@ from homeassistant.components import zeroconf
 from homeassistant.components.camera import Camera, CameraEntityFeature
 from homeassistant.helpers.entity import DeviceInfo
 
+from .rtc import Dashboard
 from .receiver import Channel, Encoder, Media, resolve, tls_context
 
 
@@ -29,6 +30,7 @@ class CradleCamera(Camera):
         self.entry = entry
         self.record = entry.data["media"]
         self.media = Media(self.record["profile"])
+        self.dashboard = Dashboard(self.media)
         self._attr_unique_id = entry.entry_id + "_live"
         self._attr_device_info = DeviceInfo(identifiers={("cradlelink", entry.entry_id)})
         self.runner = None
@@ -53,9 +55,19 @@ class CradleCamera(Camera):
     async def async_will_remove_from_hass(self):
         self.worker.cancel()
         await asyncio.gather(self.worker, return_exceptions=True)
+        await self.dashboard.shutdown()
         if self.runner:
             await self.runner.cleanup()
         await super().async_will_remove_from_hass()
+
+    async def async_handle_async_webrtc_offer(self, offer_sdp, session_id, send_message):
+        await self.dashboard.offer(offer_sdp, session_id, send_message)
+
+    async def async_on_webrtc_candidate(self, session_id, candidate):
+        await self.dashboard.candidate(session_id, candidate)
+
+    def close_webrtc_session(self, session_id):
+        self.dashboard.close(session_id)
 
     async def stream_source(self):
         return self.source
@@ -66,6 +78,9 @@ class CradleCamera(Camera):
         return None
 
     def status(self, live):
+        if not live:
+            for session_id in list(self.dashboard.sessions):
+                self.dashboard.close(session_id)
         if self._attr_available != live:
             self._attr_available = live
             self.async_write_ha_state()
@@ -87,6 +102,7 @@ class CradleCamera(Camera):
             finally:
                 self.media.reset()
                 self.status(False)
+                await self.dashboard.shutdown()
                 if writer:
                     writer.close()
             if self.media.revoked:

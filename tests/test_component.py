@@ -130,13 +130,37 @@ async def run(root):
             async def capture(call):
                 calls.append(call.data)
             hass.services.async_register("media_player", "play_media", capture)
+            from aiortc import RTCConfiguration, RTCPeerConnection, RTCSessionDescription
+            from homeassistant.components.camera.const import StreamType
+            from webrtc_models import RTCIceCandidateInit
+            assert StreamType.WEB_RTC in entity.camera_capabilities.frontend_stream_types
+            client = RTCPeerConnection(RTCConfiguration(iceServers=[]))
+            client.addTransceiver("video", direction="recvonly")
+            messages = []
+            with patch("aioice.ice.get_host_addresses", return_value=["127.0.0.1"]):
+                await client.setLocalDescription(await client.createOffer())
+                lines = client.localDescription.sdp.splitlines()
+                offer = "\r\n".join(line for line in lines if not line.startswith(("a=candidate:", "a=end-of-candidates"))) + "\r\n"
+                await entity.async_handle_async_webrtc_offer(offer, "browser", messages.append)
+                for line in lines:
+                    if line.startswith("a=candidate:"):
+                        candidate = RTCIceCandidateInit(candidate=line[2:], sdp_mid="0", sdp_m_line_index=0)
+                        await entity.async_on_webrtc_candidate("browser", candidate)
+                await client.setRemoteDescription(RTCSessionDescription(messages[0].answer, "answer"))
+            async with asyncio.timeout(6):
+                await client.getReceivers()[0].track.recv()
+            assert entity.media.rtc_viewers == 1
             with patch("homeassistant.components.camera.services.get_url", return_value="https://ha.example.org"):
                 await hass.services.async_call("camera", "play_stream", {
                     "entity_id": entity_id, "media_player": "media_player.hub", "format": "hls"
                 }, blocking=True)
             assert calls.pop()["media_content_id"] == "https://ha.example.org" + url
             assert entity.media.viewers == 1
-            print("PASS dashboard and player share HLS")
+            entity.close_webrtc_session("browser")
+            await client.close()
+            assert not entity.media.rtc_viewers and entity.media.viewers == 1
+            assert entity.media.requested == 3
+            print("PASS simultaneous dashboard WebRTC and HLS Cast action")
             with patch("custom_components.cradlelink.speaker.get_url", return_value="https://ha.example.org"):
                 await hass.services.async_call("cradlelink", "play_audio", {
                     "entity_id": entity_id, "player": "media_player.test"

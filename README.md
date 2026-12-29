@@ -57,9 +57,17 @@ Requires CradleLink for iOS 0.1.24 or later. The existing webhook continues to h
 2. In Home Assistant open **Settings → Devices & services → CradleLink**. In the menu for the existing sender, select **Reconfigure**. Leave the media option enabled and select the iPad's CL identifier.
 3. Compare all six groups of the code. Only if they match, select **Home Assistant · Audio and video**, **Audio only**, or **Video only** on the iPad. Confirm on both devices within one minute. Full, standard, guest and the original sensors-only grant are rejected.
 4. Keep this pairing active on the sender. Start the camera locally on the iPad for video. On subsequent sessions select the saved HA receiver or add it alongside your phone. The HA connection itself can serve as the receiver. Keep a direct phone alarm route until you have tested your setup.
-5. Open the new camera entity in Home Assistant and start live playback. Enable audio in the player if needed. Audio-only streams show a black frame. When iOS stops the camera, including on screen lock, video goes black after any buffered frames. The microphone can continue while iOS permits capture. The receiver requests media on demand. Streaming can continue during HA's idle timeout or when stream preloading is enabled.
+5. Open the new camera entity in Home Assistant and start live playback. Enable audio in the player if needed. Audio-only WebRTC sessions carry no video track. When iOS stops the camera, including on screen lock, video goes black after any buffered frames. The microphone can continue while iOS permits capture. The receiver requests media on demand. Streaming can continue during HA's idle timeout or when stream preloading is enabled.
 
 The receiver checks the paired device identity with mutual TLS 1.3. It cannot change the sender settings. Treat access to the camera entity and HA backups as sensitive. The entry contains the receiver identity. Anyone who can view the camera may see or hear the room, including through HA recording or casting features. To revoke access, remove the pairing on the sender and disable media via **Reconfigure**. The webhook remains separate.
+
+## WebRTC dashboard
+
+Starting with 0.4.0, the existing camera uses WebRTC for live dashboard playback. Update in HACS, restart HA and reload the dashboard. No new pairing, extra add-on or YAML change is needed. Use a live camera card and enable sound in the player. Browsers may require a tap. Each viewer receives only the tracks allowed by the sender. Up to four dashboard sessions per camera can run concurrently.
+
+HA terminates the authenticated sender connection and encodes a separate encrypted WebRTC stream for each viewer. The integration uses no external signaling service or configured TURN relay. HA can supply its own browser ICE settings. The browser needs a working route to HA's WebRTC candidates, typically UDP on negotiated ports. HTTPS access alone may be insufficient across VLANs, VPNs and reverse proxies. No automatic HLS fallback is advertised for this dashboard. Test in the HA network first if playback stalls. Do not expose UDP ports to the internet for this setup.
+
+The Cast action still uses HLS and can run alongside WebRTC. HLS buffering and the HA stream idle timeout still apply to Cast. Closing a dashboard session releases its own media demand without stopping other viewers. Test live playback and alarms separately.
 
 ## Video quality and pairing
 
@@ -73,7 +81,7 @@ Starting with CradleLink for iOS 0.1.27, pairing and signed connections work acr
 
 Both endpoints need private IPv4 addresses (RFC 1918). Forward Bonjour for `_cradlepair._tcp` and `_cradlelive._tcp`. Allow HA to connect to the iPad's advertised TCP ports and allow return traffic. Ports can change. Limit firewall rules to these hosts. Discovery alone does not establish TCP reachability. No internet port forwarding is required. Pairing warnings identify the step (`resolve`, `tcp_connect`, `exchange`, `confirm`) and exception type without the error text or keys.
 
-The dashboard and Nest Hub can share the same HA HLS stream. Use a live camera card and the same camera entity in the action below. The Hub must also be able to reach HA's media URL.
+The dashboard and Nest Hub share the same sender connection. Use a live camera card and the same camera entity in the action below. The Hub must also be able to reach HA's media URL.
 
 ### Dashboard example
 

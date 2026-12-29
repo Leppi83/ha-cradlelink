@@ -217,6 +217,7 @@ class Media:
         self.audio = profile != 6
         self.video = profile != 5
         self.viewers = 0
+        self.rtc_viewers = 0
         self.listeners = {}
         self.channel = None
         self.revoked = False
@@ -233,7 +234,7 @@ class Media:
     def demand(self):
         flags = 0
         if self.live:
-            flags = int(self.audio and bool(self.viewers or self.listeners)) | (2 if self.viewers and self.video and self.ready else 0)
+            flags = int(self.audio and bool(self.viewers or self.listeners)) | (2 if (self.viewers or self.rtc_viewers) and self.video and self.ready else 0)
         if self.channel and flags != self.requested:
             self.channel.send(13, bytes([flags]))
             self.requested = flags

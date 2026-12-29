@@ -35,6 +35,14 @@ Ab CradleLink für iOS 0.1.24. Der bisherige Webhook bleibt für Alarme aktiv. E
 
 HA darf keine Einstellungen des Senders ändern. Die Verbindung nutzt gegenseitiges TLS 1.3. Kamerazugriffe und HA-Sicherungen schützen. Der Eintrag enthält die Empfängeridentität. Berechtigte Nutzer können Medien über HA weitergeben oder aufzeichnen. Zum Widerrufen die Kopplung am Sender löschen und die Medienoption über **Neu konfigurieren** abschalten.
 
+## WebRTC im Dashboard
+
+Ab 0.4.0 verwendet die bestehende Kamera für Livebilder im Dashboard WebRTC. In HACS aktualisieren, HA neu starten und das Dashboard neu laden. Kopplung und YAML bleiben erhalten. Es ist kein zusätzliches Add-on nötig. Eine Live-Kamerakarte verwenden und den Ton im Player aktivieren. Der Browser verlangt dafür eventuell einen Klick. Pro Kamera sind bis zu vier gleichzeitige Dashboard-Sitzungen möglich. Jede erhält nur die am Sender erlaubten Medien.
+
+HA empfängt den authentifizierten Senderstream und kodiert für jeden Betrachter eine eigene verschlüsselte WebRTC-Verbindung. Die Integration konfiguriert keinen externen Vermittlungsdienst oder TURN-Server. HA kann eigene ICE-Einstellungen an den Browser übergeben. Zwischen Browser und HA muss die ausgehandelte Verbindung möglich sein, üblicherweise über UDP auf dynamischen Ports. HTTPS allein reicht bei VLANs, VPNs oder einem Reverse Proxy eventuell nicht aus. Das Dashboard wechselt nicht automatisch auf HLS. Bei Problemen zuerst im Netz der HA-VM testen. Keine UDP-Ports ins Internet freigeben.
+
+Die Cast-Aktion nutzt weiterhin HLS und kann parallel laufen. Pufferung und Nachlaufzeit von HLS gelten weiterhin für Cast. Wenn du das Dashboard schließt, laufen andere Wiedergaben weiter. Livebild und Alarmweg getrennt testen.
+
 ## Videoqualität und Kopplung
 
 Ab iOS-App 0.1.30 und Integration 0.3.0 zeigt der Sender bei erkannten HA-Anfragen nur die drei passenden Medienprofile. Vor der Freigabe den Prüfcode vergleichen. Fehlt der Bonjour-Hinweis, das HA-Medienprofil manuell wählen. Bestehende Kopplungen bleiben gültig.
@@ -47,7 +55,7 @@ Ab CradleLink für iOS 0.1.27 funktionieren Kopplung und signierte Verbindungen 
 
 Beide Seiten brauchen private IPv4-Adressen (RFC 1918). Bonjour für `_cradlepair._tcp` und `_cradlelive._tcp` weiterleiten. HA muss die angekündigten, wechselnden TCP-Ports am iPad erreichen können, einschließlich Rückverkehr. Firewallregeln auf diese beiden Geräte begrenzen. Sichtbarkeit allein belegt keine TCP-Verbindung. Keine Internet-Portfreigaben einrichten. Bei Kopplungsfehlern zeigt das HA-Protokoll Schritt (`resolve`, `tcp_connect`, `exchange`, `confirm`) und Fehlertyp ohne Fehlertext oder Schlüssel.
 
-Dashboard und Nest Hub können denselben HLS-Stream nutzen. In der Live-Kamerakarte und der Aktion dieselbe Kamera auswählen. Der Hub muss die Medien-URL von HA erreichen können.
+Dashboard und Nest Hub teilen sich eine Verbindung zum Sender. In der Live-Kamerakarte und der Aktion dieselbe Kamera auswählen. Der Hub muss die Medien-URL von HA erreichen können.
 
 ### Dashboard-Beispiel
 

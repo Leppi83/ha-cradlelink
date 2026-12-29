@@ -53,7 +53,7 @@ To revoke access, remove the integration entry in Home Assistant and disable ext
 
 Requires CradleLink for iOS 0.1.24 or later. The existing webhook continues to handle alerts independently. Updating the integration grants no media access.
 
-1. In CradleLink on the iPad, select **Sender**, **Live**, and a **new Wi-Fi pairing**. Leave the pairing window open. The iPad and Home Assistant must normally be reachable on the same local network using IPv4 and Bonjour. For a Proxmox VM, use a bridged network with multicast access.
+1. In CradleLink on the iPad, select **Sender**, **Live**, and a **new Wi-Fi pairing**. Leave the pairing window open. The iPad and Home Assistant need Bonjour discovery and IPv4 connectivity. For a Proxmox VM, use a bridged network with multicast access.
 2. In Home Assistant open **Settings → Devices & services → CradleLink**. In the menu for the existing sender, select **Reconfigure**. Leave the media option enabled and select the iPad's CL identifier.
 3. Compare all six groups of the code. Only if they match, select **Home Assistant · Audio and video**, **Audio only**, or **Video only** on the iPad. Confirm on both devices within one minute. Full, standard, guest and the original sensors-only grant are rejected.
 4. Keep this pairing active on the sender. Start the camera locally on the iPad for video. On subsequent sessions select the saved HA receiver or add it alongside your phone. The HA connection itself can serve as the receiver. Keep a direct phone alarm route until you have tested your setup.
@@ -63,7 +63,7 @@ The receiver checks the paired device identity with mutual TLS 1.3. It cannot ch
 
 ## Separate VLANs
 
-By default the sender and HA must share a local link. With iOS 0.1.26 or later, enable **Home Assistant on another local network** in the new Wi-Fi pairing window before selecting the sender in HA. Select **Home Assistant · Audio and video** for a Nest Hub. Only this pairing inherits the exception. Remove the pairing to revoke it. Parent devices stay on-link.
+Starting with CradleLink for iOS 0.1.27, pairing and signed connections work across VLANs automatically. No network setting is needed. Select **Home Assistant · Audio and video** for a Nest Hub. Existing signed pairings keep their permissions. If you have 0.1.26, update the iPad or enable **Home Assistant on another local network** before pairing.
 
 Both endpoints need private IPv4 addresses (RFC 1918). Forward Bonjour for `_cradlepair._tcp` and `_cradlelive._tcp`. Allow HA to connect to the iPad's advertised TCP ports and allow return traffic. Ports can change. Limit firewall rules to these hosts. Discovery alone does not establish TCP reachability. No internet port forwarding is required. Pairing warnings identify the step (`resolve`, `tcp_connect`, `exchange`, `confirm`) and exception type without the error text or keys.
 

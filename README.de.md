@@ -37,7 +37,7 @@ HA darf keine Einstellungen des Senders ändern. Die Verbindung nutzt gegenseiti
 
 ## Getrennte VLANs
 
-Standardmäßig müssen iPad und HA im selben Netzsegment sein. Ab iOS-App 0.1.26 im neuen WLAN-Kopplungsfenster **Home Assistant in anderem lokalen Netz** einschalten, bevor du den Sender in HA auswählst. Für den Nest Hub **Home Assistant · Ton und Bild** wählen. Die Ausnahme gilt bis zum Löschen dieser Kopplung. Eltern-Geräte bleiben auf das lokale Segment beschränkt.
+Ab CradleLink für iOS 0.1.27 funktionieren Kopplung und signierte Verbindungen automatisch über VLAN-Grenzen hinweg. Dafür ist keine Einstellung in der App nötig. Für einen Nest Hub **Home Assistant · Ton und Bild** auswählen. Bestehende signierte Kopplungen behalten ihre Rechte. Bei Version 0.1.26 das iPad aktualisieren oder vor der Kopplung **Home Assistant in anderem lokalen Netz** einschalten.
 
 Beide Seiten brauchen private IPv4-Adressen (RFC 1918). Bonjour für `_cradlepair._tcp` und `_cradlelive._tcp` weiterleiten. HA muss die angekündigten, wechselnden TCP-Ports am iPad erreichen können, einschließlich Rückverkehr. Firewallregeln auf diese beiden Geräte begrenzen. Sichtbarkeit allein belegt keine TCP-Verbindung. Keine Internet-Portfreigaben einrichten. Bei Kopplungsfehlern zeigt das HA-Protokoll Schritt (`resolve`, `tcp_connect`, `exchange`, `confirm`) und Fehlertyp ohne Fehlertext oder Schlüssel.
 

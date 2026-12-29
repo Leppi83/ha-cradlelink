@@ -76,6 +76,7 @@ class TransportTests(unittest.IsolatedAsyncioTestCase):
         with patch.object(SSL, "TLS_CLIENT_METHOD", SSL.TLS_SERVER_METHOD):
             server_context = tls_context(record(peer, own))
         done = asyncio.Event()
+        sampled = asyncio.Event()
         async def handler(reader, writer):
             conn = Channel(server_context, reader, writer)
             conn.tls.set_accept_state()
@@ -91,7 +92,10 @@ class TransportTests(unittest.IsolatedAsyncioTestCase):
                         break
                 else:
                     return
-                conn.send(15, bytes(1600))
+                # Alternating G.711 µ-law samples, 500 Hz at 16 kHz.
+                conn.send(15, (bytes([0x90]) * 16 + bytes([0x10]) * 16) * 125)
+                await writer.drain()
+                await sampled.wait()
                 conn.send(3, b"\xff\xd8\xff\xd9")
                 conn.send(25)
                 done.set()
@@ -114,7 +118,18 @@ class TransportTests(unittest.IsolatedAsyncioTestCase):
                         await channel.read_ssl(channel.tls.do_handshake)
                         media = Media(7)
                         media.viewers = 1
-                        await media.session(channel, lambda value: None)
+                        async with asyncio.TaskGroup() as tasks:
+                            tasks.create_task(media.session(channel, lambda value: None))
+                            while len(media.samples) < 8000:
+                                await asyncio.sleep(0.01)
+                            _, audio = media.sample()
+                            sampled.set()
+                        self.assertGreater(max(struct.unpack("<4000h", audio)), 1000)
+                        encoder = Encoder(7)
+                        encoded = b"".join(encoder.encode(None, audio) for _ in range(4)) + encoder.finish()
+                        with av.open(io.BytesIO(encoded)) as container:
+                            decoded = [frame.to_ndarray() for frame in container.decode(audio=0)]
+                            self.assertGreater(max(abs(frame).max() for frame in decoded), 0.05)
                         self.assertTrue(done.is_set() and media.revoked)
                         self.assertIsNone(media.jpeg)
                         self.assertFalse(media.samples)

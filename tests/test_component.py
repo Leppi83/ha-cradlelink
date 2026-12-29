@@ -110,6 +110,15 @@ async def run(root):
             assert entity.media.viewers == 1
             assert entity.stream.available
             assert list(entity.stream.add_provider("hls").get_segments()), "no HLS segments"
+            import re
+            from homeassistant.components.stream.hls import HlsMasterPlaylistView
+            track = entity.stream.add_provider("hls")
+            async with asyncio.timeout(12):
+                while len(track.sequences) < 2:
+                    await asyncio.sleep(0.25)
+            playlist = HlsMasterPlaylistView.render(track)
+            print(playlist, flush=True)
+            assert re.search(r'CODECS="avc1\.[0-9a-fA-F]{6},mp4a\.40\.2"', playlist), playlist
             calls = []
             async def capture(call):
                 calls.append(call.data)

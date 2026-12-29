@@ -326,7 +326,10 @@ class Encoder:
         self.picture = self.output.add_stream("libx264", rate=4)
         self.picture.width, self.picture.height = 320, 240
         self.picture.pix_fmt = "yuv420p"
-        self.picture.options = {"preset": "ultrafast", "tune": "zerolatency", "g": "4", "bf": "0"}
+        # HA formats levels below 16 with a single hex digit in HLS CODECS.
+        # Signal level 3.0 so Cast receives a valid six-digit AVC identifier.
+        self.picture.options = {"preset": "ultrafast", "tune": "zerolatency",
+                                "g": "4", "bf": "0", "level": "3.0"}
         self.sound = None
         if profile != 6:
             self.sound = self.output.add_stream("aac", rate=16000)

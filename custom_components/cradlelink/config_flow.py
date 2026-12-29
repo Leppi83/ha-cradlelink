@@ -1,11 +1,14 @@
 """One independent webhook per sender."""
 import asyncio
+import logging
 import re
 from homeassistant.core import callback
 import voluptuous as vol
 from homeassistant import config_entries
 from homeassistant.components import webhook
 from . import DOMAIN
+
+_LOGGER = logging.getLogger(__name__)
 
 
 class CradleLinkFlow(config_entries.ConfigFlow, domain=DOMAIN):
@@ -79,11 +82,16 @@ class CradleLinkFlow(config_entries.ConfigFlow, domain=DOMAIN):
             }))
 
         pairing = self._pairing = Pairing(user_input["sender"])
+        step = "resolve"
         try:
             async with asyncio.timeout(10):
                 address = await resolve(azc, pairing.name, pairing=True)
-                self._code = await pairing.begin(*await asyncio.open_connection(*address))
-        except Exception:
+                step = "tcp_connect"
+                streams = await asyncio.open_connection(*address)
+                step = "exchange"
+                self._code = await pairing.begin(*streams)
+        except Exception as error:
+            _LOGGER.warning("Pairing failed at %s (%s)", step, type(error).__name__)
             pairing.close()
             return self.async_abort(reason="pair_failed")
         return await self.async_step_compare()
@@ -98,7 +106,8 @@ class CradleLinkFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 return self.async_abort(reason="mismatch")
             async with asyncio.timeout(60):
                 record = await self._pairing.confirm()
-        except Exception:
+        except Exception as error:
+            _LOGGER.warning("Pairing failed at %s (%s)", "confirm", type(error).__name__)
             return self.async_abort(reason="pair_failed")
         finally:
             self._pairing.close()

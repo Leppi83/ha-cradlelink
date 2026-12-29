@@ -35,6 +35,45 @@ Ab CradleLink für iOS 0.1.24. Der bisherige Webhook bleibt für Alarme aktiv. E
 
 HA darf keine Einstellungen des Senders ändern. Die Verbindung nutzt gegenseitiges TLS 1.3. Kamerazugriffe und HA-Sicherungen schützen. Der Eintrag enthält die Empfängeridentität. Berechtigte Nutzer können Medien über HA weitergeben oder aufzeichnen. Zum Widerrufen die Kopplung am Sender löschen und die Medienoption über **Neu konfigurieren** abschalten.
 
+## Getrennte VLANs
+
+Standardmäßig müssen iPad und HA im selben Netzsegment sein. Ab iOS-App 0.1.26 im neuen WLAN-Kopplungsfenster **Home Assistant in anderem lokalen Netz** einschalten, bevor du den Sender in HA auswählst. Für den Nest Hub **Home Assistant · Ton und Bild** wählen. Die Ausnahme gilt bis zum Löschen dieser Kopplung. Eltern-Geräte bleiben auf das lokale Segment beschränkt.
+
+Beide Seiten brauchen private IPv4-Adressen (RFC 1918). Bonjour für `_cradlepair._tcp` und `_cradlelive._tcp` weiterleiten. HA muss die angekündigten, wechselnden TCP-Ports am iPad erreichen können, einschließlich Rückverkehr. Firewallregeln auf diese beiden Geräte begrenzen. Sichtbarkeit allein belegt keine TCP-Verbindung. Keine Internet-Portfreigaben einrichten. Bei Kopplungsfehlern zeigt das HA-Protokoll Schritt (`resolve`, `tcp_connect`, `exchange`, `confirm`) und Fehlertyp ohne Fehlertext oder Schlüssel.
+
+Dashboard und Nest Hub können denselben HLS-Stream nutzen. In der Live-Kamerakarte und der Aktion dieselbe Kamera auswählen. Der Hub muss die Medien-URL von HA erreichen können.
+
+### Dashboard-Beispiel
+
+```yaml
+type: vertical-stack
+cards:
+  - type: picture-entity
+    entity: camera.cradlelink
+    camera_view: live
+  - type: horizontal-stack
+    cards:
+      - type: button
+        name: Auf Nest Hub abspielen
+        icon: mdi:cast
+        tap_action:
+          action: perform-action
+          perform_action: camera.play_stream
+          target:
+            entity_id: camera.cradlelink
+          data:
+            media_player: media_player.nest_hub
+            format: hls
+      - type: button
+        name: Nest Hub stoppen
+        icon: mdi:stop
+        tap_action:
+          action: perform-action
+          perform_action: media_player.media_stop
+          target:
+            entity_id: media_player.nest_hub
+```
+
 ## Google Nest
 
 Google Cast in HA einrichten. Unter **Entwicklerwerkzeuge → Aktionen** die [Beispiele für Nest Hub und Nest-Lautsprecher](README.md#play-on-google-nest) mit den eigenen Entity-IDs ausführen. Für Bild und Ton auf dem Hub dient `camera.play_stream`, für reinen Ton `cradlelink.play_audio`. Letzteres erfordert Administratorrechte, eine erreichbare HA-HTTPS-Adresse mit gültigem Zertifikat und einen Player für MP3-Livestreams. Der einmalige Link ist 45 Sekunden zum Start gültig. Zum Beenden `media_player.media_stop` am Player ausführen.

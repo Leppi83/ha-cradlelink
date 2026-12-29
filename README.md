@@ -53,13 +53,52 @@ To revoke access, remove the integration entry in Home Assistant and disable ext
 
 Requires CradleLink for iOS 0.1.24 or later. The existing webhook continues to handle alerts independently. Updating the integration grants no media access.
 
-1. In CradleLink on the iPad, select **Sender**, **Live**, and a **new Wi-Fi pairing**. Leave the pairing window open. The iPad and Home Assistant must be reachable on the same local network using IPv4 and Bonjour. For a Proxmox VM, use a bridged network with multicast access.
+1. In CradleLink on the iPad, select **Sender**, **Live**, and a **new Wi-Fi pairing**. Leave the pairing window open. The iPad and Home Assistant must normally be reachable on the same local network using IPv4 and Bonjour. For a Proxmox VM, use a bridged network with multicast access.
 2. In Home Assistant open **Settings → Devices & services → CradleLink**. In the menu for the existing sender, select **Reconfigure**. Leave the media option enabled and select the iPad's CL identifier.
 3. Compare all six groups of the code. Only if they match, select **Home Assistant · Audio and video**, **Audio only**, or **Video only** on the iPad. Confirm on both devices within one minute. Full, standard, guest and the original sensors-only grant are rejected.
 4. Keep this pairing active on the sender. Start the camera locally on the iPad for video. On subsequent sessions select the saved HA receiver or add it alongside your phone. The HA connection itself can serve as the receiver. Keep a direct phone alarm route until you have tested your setup.
 5. Open the new camera entity in Home Assistant and start live playback. Enable audio in the player if needed. Audio-only streams show a black frame. When iOS stops the camera, including on screen lock, video goes black after any buffered frames. The microphone can continue while iOS permits capture. The receiver requests media on demand. Streaming can continue during HA's idle timeout or when stream preloading is enabled.
 
 The receiver checks the paired device identity with mutual TLS 1.3. It cannot change the sender settings. Treat access to the camera entity and HA backups as sensitive. The entry contains the receiver identity. Anyone who can view the camera may see or hear the room, including through HA recording or casting features. To revoke access, remove the pairing on the sender and disable media via **Reconfigure**. The webhook remains separate.
+
+## Separate VLANs
+
+By default the sender and HA must share a local link. With iOS 0.1.26 or later, enable **Home Assistant on another local network** in the new Wi-Fi pairing window before selecting the sender in HA. Select **Home Assistant · Audio and video** for a Nest Hub. Only this pairing inherits the exception. Remove the pairing to revoke it. Parent devices stay on-link.
+
+Both endpoints need private IPv4 addresses (RFC 1918). Forward Bonjour for `_cradlepair._tcp` and `_cradlelive._tcp`. Allow HA to connect to the iPad's advertised TCP ports and allow return traffic. Ports can change. Limit firewall rules to these hosts. Discovery alone does not establish TCP reachability. No internet port forwarding is required. Pairing warnings identify the step (`resolve`, `tcp_connect`, `exchange`, `confirm`) and exception type without the error text or keys.
+
+The dashboard and Nest Hub can share the same HA HLS stream. Use a live camera card and the same camera entity in the action below. The Hub must also be able to reach HA's media URL.
+
+### Dashboard example
+
+```yaml
+type: vertical-stack
+cards:
+  - type: picture-entity
+    entity: camera.cradlelink
+    camera_view: live
+  - type: horizontal-stack
+    cards:
+      - type: button
+        name: Play on Nest Hub
+        icon: mdi:cast
+        tap_action:
+          action: perform-action
+          perform_action: camera.play_stream
+          target:
+            entity_id: camera.cradlelink
+          data:
+            media_player: media_player.nest_hub
+            format: hls
+      - type: button
+        name: Stop Nest Hub
+        icon: mdi:stop
+        tap_action:
+          action: perform-action
+          perform_action: media_player.media_stop
+          target:
+            entity_id: media_player.nest_hub
+```
 
 ## Play on Google Nest
 

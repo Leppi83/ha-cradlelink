@@ -31,6 +31,16 @@ async def run(root):
         entry = result["result"]
         await hass.async_block_till_done()
         assert entry.state.value == "loaded", entry.state
+        from custom_components.cradlelink.config_flow import CradleLinkFlow
+        probe = CradleLinkFlow()
+        probe.hass = hass
+        with patch("homeassistant.components.zeroconf.async_get_async_instance"), \
+             patch("custom_components.cradlelink.receiver.resolve", return_value=("192.168.10.2", 1234)), \
+             patch("asyncio.open_connection", side_effect=TimeoutError("secret")), \
+             patch("custom_components.cradlelink.config_flow._LOGGER.warning") as warning:
+            failed = await probe.async_step_sender({"sender": "CL-12345678"})
+            assert failed["reason"] == "pair_failed"
+            assert warning.call_args.args[1:] == ("tcp_connect", "TimeoutError")
         async def send(payload):
             body = json.dumps(payload).encode()
             request = make_mocked_request("POST", "/test", app=hass.http.app, headers={"Content-Type": "application/json", "Content-Length": str(len(body))})
@@ -91,6 +101,13 @@ async def run(root):
             async def capture(call):
                 calls.append(call.data)
             hass.services.async_register("media_player", "play_media", capture)
+            with patch("homeassistant.components.camera.services.get_url", return_value="https://ha.example.org"):
+                await hass.services.async_call("camera", "play_stream", {
+                    "entity_id": entity_id, "media_player": "media_player.hub", "format": "hls"
+                }, blocking=True)
+            assert calls.pop()["media_content_id"] == "https://ha.example.org" + url
+            assert entity.media.viewers == 1
+            print("PASS dashboard and player share HLS")
             with patch("custom_components.cradlelink.speaker.get_url", return_value="https://ha.example.org"):
                 await hass.services.async_call("cradlelink", "play_audio", {
                     "entity_id": entity_id, "player": "media_player.test"
